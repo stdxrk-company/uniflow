@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UniFlow</title>
+<style>
+:root{--bg:#dff0e4;--forest:#1f4d36;--forest-t:#fff;--cream:#fbf6e6;--beige:#e8dcc4;--sage:#b5cfa9;--olive:#6b7a3a;--yellow:#f4d35e;--ink:#1d2b22;--line:#2b3a30;--warn:#a23b2a;--gray:#d4d9d4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15241b;--forest:#3f8a62;--cream:#232c25;--beige:#2e3a30;--sage:#3b5a43;--olive:#9bb05a;--ink:#eef3ea;--line:#9db3a2;--warn:#ff9a86;--gray:#3a463d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15241b;--forest:#3f8a62;--cream:#232c25;--beige:#2e3a30;--sage:#3b5a43;--olive:#9bb05a;--ink:#eef3ea;--line:#9db3a2;--warn:#ff9a86;--gray:#3a463d;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+.script{font-family:"Brush Script MT","Segoe Script",Georgia,serif;font-style:italic;font-weight:400}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--olive);outline-offset:2px}
+.btn{background:var(--forest);color:#fff;border:0;border-radius:999px;padding:12px 28px;cursor:pointer;font-weight:600}
+.btn:hover{filter:brightness(1.12)}.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.alt{background:var(--beige);color:var(--ink)}.btn.sm{padding:7px 16px;font-size:14px}
+.center{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:24px}
+.brand{font-size:clamp(56px,14vw,110px);margin:0;color:var(--forest);line-height:1}
+.panel{background:var(--cream);border-radius:28px;padding:36px;width:min(420px,100%);text-align:left;box-shadow:0 2px 0 var(--line)}
+.panel h1{margin:0 0 20px;text-align:center;font-size:44px;color:var(--forest)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.inp{width:100%;padding:12px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);}
+.pw{position:relative}.pw button{position:absolute;right:8px;top:6px;background:none;border:0;cursor:pointer;padding:6px 10px;font-size:13px;font-weight:600}
+.err{color:var(--warn);font-size:14px;min-height:20px;margin:8px 0 0}
+header.top{display:flex;align-items:center;gap:16px;padding:14px 20px;flex-wrap:wrap}
+header.top .logo{font-size:34px;color:var(--forest);text-decoration:none}
+nav{display:flex;gap:6px;overflow-x:auto;flex:1;padding:2px}
+nav a{padding:9px 20px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:600;white-space:nowrap;border:1.5px solid transparent}
+nav a:hover{background:var(--sage)}nav a[aria-current=page]{background:var(--forest);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:8px 20px 110px}
+h1.title{font-size:clamp(38px,7vw,60px);margin:6px 0 16px;color:var(--forest)}
+.tt-wrap{overflow-x:auto;background:var(--cream);border-radius:20px;padding:12px}
+table.tt{border-collapse:collapse;min-width:860px;width:100%;table-layout:fixed}
+.tt th,.tt td{border:1px solid var(--line);padding:6px;vertical-align:top;text-align:center}
+.tt th{font-size:15px;letter-spacing:.08em}.tt td{height:96px}.tt .tm{width:96px;font-size:13px;font-weight:600}
+.blk{display:block;width:100%;border:0;border-radius:14px;padding:8px;background:var(--forest);color:#fff;cursor:pointer;text-align:center;margin-bottom:4px}
+.blk b{display:block}.blk small{opacity:.9}
+.blk.completed{background:var(--beige);color:var(--ink);border:1.5px dashed var(--line)}
+.blk.prop{background:var(--yellow);color:#3a3000;border:2px solid var(--line)}
+.blk.chat{background:transparent;color:var(--ink);border:2px dashed var(--olive)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin:12px 2px;font-size:14px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.empty{color:var(--ink);opacity:.6;font-size:13px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.filters select,.filters input{border-radius:999px;border:1.5px solid var(--line);background:var(--cream);padding:9px 16px;min-width:130px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.card{background:var(--cream);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:6px;border:1.5px solid var(--sage)}
+.card h3{margin:0;font-size:18px}.card p{margin:0;font-size:14px}.meta{font-size:13px;opacity:.85}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--sage);color:var(--ink)}
+.tag.done{background:var(--beige)}.tag.on{background:var(--olive);color:#fff}.tag.demo{background:var(--yellow);color:#3a3000}
+.ai-fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:68px;height:68px;border-radius:50%;background:var(--yellow);color:#3a3000;border:2px solid var(--line);font-weight:800;font-size:22px;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center;z-index:5}
+.chat{background:var(--cream);border-radius:24px;display:flex;flex-direction:column;height:min(66vh,620px)}
+.msgs{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.bub{max-width:80%;padding:12px 18px;border-radius:22px;background:var(--forest);color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub.u{align-self:flex-end;background:var(--olive)}.bub.a{align-self:flex-start}
+.rec{align-self:flex-start;background:var(--bg);border:2px solid var(--forest);border-radius:20px;padding:14px;max-width:85%}
+.rec .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.typing{align-self:flex-start;background:var(--forest);padding:14px 18px;border-radius:22px;display:flex;gap:5px}
+.typing i{width:8px;height:8px;border-radius:50%;background:#fff;animation:b 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-4px)}}
+.composer{display:flex;gap:10px;padding:12px;border-top:1px solid var(--sage)}
+.composer textarea{flex:1;resize:none;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);padding:10px 16px;height:48px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+dialog{border:0;border-radius:24px;background:var(--cream);color:var(--ink);padding:26px;max-width:min(440px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}dialog h2{margin-top:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:100px;background:var(--forest);color:#fff;padding:12px 22px;border-radius:999px;z-index:20;max-width:92vw}
+.toast.bad{background:var(--warn);color:#fff}
+.who{font-size:13px;font-weight:600;background:var(--sage);padding:5px 12px;border-radius:999px;white-space:nowrap}
+.step{width:34px;height:34px;border-radius:50%;background:var(--gray)}
+@media (prefers-reduced-motion:reduce){.typing i{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg"></dialog>
+<script>
+const DAYS=["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"],DAYS_V=["в понедельник","во вторник","в среду","в четверг","в пятницу","в субботу"],SH=["MON","TUE","WED","THU","FRI","SAT"],SL=[570,720,870],ALL=[];
+for(let d=0;d<6;d++)SL.forEach(s=>ALL.push([d,s]));
+const C=[],F=(id,t,p,cr,m,d,s,pre,o,n)=>C.push({id,t,p,cr,m,o:o||[[d,s]],pre:pre||[],n});
+F("EDUC2233","Foundations of Education","Dr. Karimova",3,"Offline",0,570,0,ALL);
+F("EDUC3355","Curriculum and Instruction","Dr. Karimova",4,"Offline",2,570,["EDUC2233"]);
+F("MATH1500","Calculus I","Prof. Allen",4,"Offline",2,570);
+F("ANSO2111","Social Anthropology","Prof. Mirza",3,"Offline",4,570);
+F("PHIL1212","Introduction to Logic","Dr. Brandt",3,"Online",0,720);
+F("LITR2323","World Literature","Prof. Sato",3,"Offline",3,720);
+F("MNG1122","Principles of Management","Prof. Allen",3,"Offline",5,720);
+F("PSYC1110","General Psychology","Dr. Brandt",3,"Offline",1,870);
+F("ENGL1320","Academic Writing","Prof. Sato",3,"Online",4,870);
+F("IDEX1.0.1","Student Orientation (IDEX)","Dr. Okafor",1,"Offline",0,0,0,ALL,"IDEX 1.0.1");
+const PR=["Dr. Karimova","Prof. Allen","Prof. Mirza","Dr. Brandt","Prof. Sato","Dr. Petrov","Prof. Nguyen","Dr. Okafor"];
+[["MATH1100","College Algebra"],["BIOL1105","Introduction to Biology"],["HIST1101","World History"],["CHEM1100","General Chemistry"],["CS1101","Intro to Programming"],["SOCI1100","Introduction to Sociology"],["ECON1200","Principles of Economics"],["ART1010","Visual Culture"],
+["PSYC2210","Developmental Psychology",["PSYC1110"]],["MATH2200","Calculus II",["MATH1500"]],["CS2201","Data Structures",["CS1101"]],["ECON2250","Microeconomics",["ECON1200"]],["HIST2205","Modern Europe",["HIST1101"]],["MNG2250","Organizational Behavior",["MNG1122"]],["ENGL2340","Creative Writing",["ENGL1320"]],["BIOL2210","Genetics",["BIOL1105"]],
+["EDUC3360","Assessment in Education",["EDUC3355"]],["PSYC3310","Cognitive Psychology",["PSYC2210"]],["MATH3300","Linear Algebra",["MATH2200"]],["CS3301","Algorithms",["CS2201"]],["ECON3350","Macroeconomics",["ECON2250"]],["MNG3350","Strategic Management",["MNG2250"]],["LITR3335","Modern Fiction",["LITR2323"]],
+["EDUC4410","Teaching Practicum",["EDUC3355","EDUC3360"]],["PSYC4410","Research Methods",["PSYC3310"]],["CS4401","Machine Learning",["CS3301","MATH3300"]],["MATH4400","Real Analysis",["MATH3300"]],["ECON4450","Econometrics",["ECON3350"]],["MNG4450","Capstone in Management",["MNG3350"]],["ENGL4420","Senior Thesis Seminar",["ENGL2340"]]
+].forEach((g,i)=>{C.push({id:g[0],t:g[1],p:PR[(i*3+1)%8],cr:[2,3,4,3,2,4][i%6],m:i%3==1?"Online":"Offline",o:[[(i*5+1)%6,SL[i%3]]],pre:g[2]||[],x:1})});
+C.forEach(c=>c.d=`${c.t}. Курс уровня ${c.id.match(/\d/)[0]}00.`);
+const byId=id=>C.find(c=>c.id==id),disp=c=>c.n||c.id,lvl=c=>+c.id.match(/\d/)[0];
+const fmt=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0"),tr=o=>fmt(o[1])+"–"+fmt(o[1]+120);
+const when=c=>c.o.length>1?"любой день, 9:30 / 12:00 / 14:30":DAYS[c.o[0][0]]+", "+tr(c.o[0]);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const $=s=>document.querySelector(s);
+let S=null,busy=false,typing=false,flt={day:"",time:"",mode:"",prof:""},cq={q:"",day:"",time:"",mode:"",lv:""};
+/* Год обучения: 1 — расписание и AI chat; 2–4 — общий полный интерфейс, курсы своего года */
+const YEARS=[1,2,3,4],FIRST_ONLY=["schedule","chat"],FULL_ROUTES=["schedule","history","courses","chat"];
+const allowed=r=>(S&&S.year==1?FIRST_ONLY:FULL_ROUTES).includes(r);
+const H2=["EDUC2233","PSYC1110","MATH1500","ENGL1320","PHIL1212","MNG1122","ECON1200","CS1101","HIST1101"],
+ H3=["ANSO2111","LITR2323","PSYC2210","MATH2200","CS2201","ECON2250","HIST2205","MNG2250","ENGL2340","BIOL2210","BIOL1105","MATH1100","SOCI1100"],
+ H4=["EDUC3355","EDUC3360","PSYC3310","MATH3300","CS3301","ECON3350","MNG3350","LITR3335"];
+const HIST_BY_YEAR=y=>y==1?[]:y==2?[...H2]:y==3?[...H2,...H3]:[...H2,...H3,...H4];
+const seed=(em,y)=>{const E=(id,d,s,st)=>({id,day:d,s,st:st||"enrolled"});return{email:em,year:y,
+ hist:HIST_BY_YEAR(y),
+ enr:y==1?[E("ANSO2111",4,570),E("MATH1500",2,570),E("LITR2323",3,720),E("MNG1122",5,720),E("PHIL1212",0,720),E("ENGL1320",4,870),E("PSYC1110",1,870),E("IDEX1.0.1",1,570),E("EDUC2233",0,570,"proposed")]:[],
+ prefs:{time:null,except:null},rej:[],pend:null,audit:[],msgs:[{r:"a",t:y==1?"Привет! Я AI-советник UniFlow. На первом курсе расписание формирует университет: тебе предлагают пары, а ты их одобряешь или выбираешь другое время. Я могу ответить на вопросы и объяснить, как это сделать.":`Привет! Я AI-советник UniFlow. Ты на ${y} курсе, поэтому я подбираю курсы ${y} года обучения. Расскажи, какое время тебе подходит, и я предложу варианты по твоей истории. В расписание они попадут только после твоего подтверждения. Могу и убрать пару, если попросишь.`}]}};
+const K=e=>"uf2_"+e.toLowerCase();
+const validYear=y=>YEARS.includes(+y);
+const loadUser=e=>{try{const d=localStorage.getItem(K(e));if(d){const u=JSON.parse(d);if(u&&validYear(u.year)){u.year=+u.year;return u}}}catch(x){}return null};
+const load=()=>{try{const e=localStorage.getItem("uf2_cur");if(e)S=loadUser(e)}catch(x){}};
+const save=()=>{try{if(S)localStorage.setItem(K(S.email),JSON.stringify(S))}catch(x){}};
+const users=()=>{try{return JSON.parse(localStorage.getItem("uf2_users")||"[]")}catch(x){return[]}};
+const isEnr=id=>S.enr.find(e=>e.id==id),isDone=id=>S.hist.includes(id);
+const clash=(o,id)=>S.enr.find(e=>e.st=="enrolled"&&e.id!=id&&e.day==o[0]&&e.s<o[1]+120&&o[1]<e.s+120);
+const cmsg=(c,k)=>`Нельзя взять из-за конфликта расписания: ${disp(c)} пересекается с ${disp(byId(k.id))} (${DAYS[k.day]}, ${tr([0,k.s])}).`;
+/* Пререквизит засчитан, если курс пройден, относится к предыдущему году обучения (уже завершён) или студент записан на него сейчас */
+const preOk=p=>isDone(p)||(byId(p)&&lvl(byId(p))<S.year)||(isEnr(p)&&isEnr(p).st=="enrolled");
+function pre(c){const m=c.pre.filter(p=>!preOk(p));return m.length?`Ты не можешь взять этот курс, пока не пройдёшь: ${m.map(p=>disp(byId(p))).join(", ")}.`:null}
+/* Доступ к курсу по году обучения — проверка на уровне логики, а не только интерфейса */
+function yearRule(c){if(!S||S.year==1)return"На первом курсе расписание формирует университет: запись на курсы недоступна.";
+ const L=lvl(c);if(L>S.year)return`Этот курс откроется на ${L} курсе.`;if(L<S.year)return`Это курс ${L} года обучения. Тебе доступны курсы ${S.year} курса.`;return null}
+function chk(id){const c=byId(id);if(!c)return"Курс не найден или больше недоступен.";if(isDone(id))return disp(c)+" уже пройден.";if(isEnr(id))return"Ты уже записан на "+disp(c)+".";
+ const yr=yearRule(c);if(yr)return yr;
+ const p=pre(c);if(p)return p;let first=null;for(const o of c.o){const k=clash(o,id);if(!k)return null;first=first||cmsg(c,k)}return first}
+function enroll(id,o){const c=byId(id);const r=chk(id);if(r)return{ok:false,reason:r};o=o||c.o.find(x=>!clash(x,id));if(!o)return{ok:false,reason:"Нет свободного времени."};
+ if(!c.o.some(x=>x[0]==o[0]&&x[1]==o[1]))return{ok:false,reason:"Это время недоступно для курса."};
+ const k=clash(o,id);if(k)return{ok:false,reason:cmsg(c,k)};S.enr.push({id,day:o[0],s:o[1],st:"enrolled"});S.audit.push({a:"enroll",id,at:Date.now()});S.rej=S.rej.filter(x=>x!=id);save();return{ok:true}}
+function unenroll(id){if(S.year==1)return false;S.enr=S.enr.filter(e=>e.id!=id);S.audit.push({a:"drop",id,at:Date.now()});save()}
+function toast(t,bad){const d=document.createElement("div");d.className="toast"+(bad?" bad":"");d.setAttribute("role","status");d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3500)}
+function ask(html,ok,label){const d=$("#dlg");d.innerHTML=html+`<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px"><button class="btn alt" id="cx">${ok?"Отмена":"Закрыть"}</button>${ok?`<button class="btn" id="okb">${label||"Подтвердить"}</button>`:""}</div>`;
+ d.showModal();$("#cx").onclick=()=>d.close();if(ok)$("#okb").onclick=()=>{d.close();ok()}}
+/* Варианты времени. На 1 курсе можно переключать временной интервал пары (9:30 / 12:00 / 14:30) в её день */
+function slots(c){if(S.year!=1)return c.o;const L=[];c.o.forEach(o=>SL.forEach(s=>{if(!L.some(x=>x[0]==o[0]&&x[1]==s))L.push([o[0],s])}));return L.sort((a,b)=>a[0]-b[0]||a[1]-b[1])}
+function picker(id,cur,cb,label,intro){const c=byId(id),O=slots(c);
+ const sel=O.map((o,i)=>{const k=clash(o,id);return `<option value="${i}" ${k?"disabled":""}>${DAYS[o[0]]}, ${tr(o)}${k?" — занято: "+disp(byId(k.id)):""}</option>`}).join("");
+ ask(`<h2>${disp(c)} — ${c.t}</h2><p>${intro||c.d}</p><label for="sl">День и время</label><select class="inp" id="sl">${sel}</select>`,()=>cb(O[+$("#sl").value]),label);
+ const i=cur?O.findIndex(o=>o[0]==cur[0]&&o[1]==cur[1]):0;if(i>=0&&!clash(O[i],id))$("#sl").value=i;else{const f=O.findIndex(o=>!clash(o,id));if(f>=0)$("#sl").value=f}}
+/* Изменение времени уже стоящей пары (1 курс). Проверяем, что слот допустим и свободен */
+function retime(id,o){const e=isEnr(id),c=byId(id);if(!e||!o)return{ok:false,reason:"Пара не найдена."};
+ if(!slots(c).some(x=>x[0]==o[0]&&x[1]==o[1]))return{ok:false,reason:"Это время недоступно для пары."};
+ const k=clash(o,id);if(k)return{ok:false,reason:cmsg(c,k)};
+ e.day=o[0];e.s=o[1];S.audit.push({a:"retime",id,at:Date.now()});save();return{ok:true}}
+function info(id){const c=byId(id),e=isEnr(id);const st=isDone(id)?"Пройден":e?(e.st=="proposed"?"Предложен — ждёт одобрения":"Записан"):"Доступен";
+ ask(`<h2>${disp(c)} — ${c.t}</h2><p>${c.d}</p><p class="meta">${e&&e.st=="enrolled"?DAYS[e.day]+", "+tr([0,e.s]):when(c)} · ${c.m} · ${c.p} · ${c.cr} кр.<br>Пререквизиты: ${c.pre.map(p=>disp(byId(p))).join(", ")||"нет"}<br>Статус: <b>${st}</b>${c.x?"<br><span class='tag demo'>Sample data</span>":""}</p>`)}
+function blockClick(id,st){const e=isEnr(id),c=byId(id);
+ if(st=="proposed")return picker(id,[e.day,e.s],o=>{const k=clash(o,id);if(k){toast(cmsg(c,k),1);return}e.day=o[0];e.s=o[1];e.st="enrolled";S.audit.push({a:"approve",id,at:Date.now()});save();toast("Пара одобрена: "+disp(c));draw()},"Одобрить","Университет предлагает эту пару. Одобри предложенное время или выбери другое.");
+ if(st=="enrolled"&&S.year==1)return picker(id,[e.day,e.s],o=>{const x=retime(id,o);toast(x.ok?"Время изменено: "+disp(c)+", "+DAYS[o[0]].toLowerCase()+" "+tr(o):x.reason,!x.ok);draw()},"Сохранить время",`${c.t} · ${c.m} · ${c.p}. Пара одобрена. Можно переключить её на другой временной интервал.`);
+ const m=`<h2>${disp(c)} — ${c.t}</h2><p>${c.d}</p><p class="meta">${e?DAYS[e.day]+", "+tr([0,e.s]):""} · ${c.m} · ${c.p} · ${c.cr} кр.</p>`;
+ if(st=="enrolled")ask(m,()=>{unenroll(id);toast(disp(c)+" убрана из расписания");draw()},"Убрать из расписания");
+ else ask(m)}
+/* ---------- AI advisor (demo logic) ---------- */
+const score=(c,o)=>{let s=0;if(c.pre.length&&c.pre.every(isDone))s+=100;const p=S.prefs;
+ if(p.time=="afternoon"){if(o[1]>=720)s+=30;else if(p.except==o[0])s+=40;else s-=20}
+ if(p.time=="morning"&&o[1]<720)s+=30;return s};
+function propose(){const L=[];C.forEach(c=>{if(S.rej.includes(c.id)||chk(c.id))return;c.o.forEach(o=>{if(!clash(o,c.id))L.push({c,o,s:score(c,o)})})});
+ L.sort((a,b)=>b.s-a.s);if(!L.length){S.pend=null;return{t:"Подходящих курсов под твои условия больше нет. Измени предпочтения по времени или дням, и я подберу другие варианты."}}
+ const {c,o}=L[0];S.pend={type:"enroll",id:c.id,o};
+ const pr=c.pre.map(p=>disp(byId(p))).join(", "),slotTxt=`${disp(c)} ${c.t} — ${DAYS_V[o[0]]} в ${fmt(o[1])} (${tr(o)})`;
+ return{t:c.pre.length?`Отлично! Ты уже прошёл ${pr}. Вот вариант именно для тебя: ${slotTxt}. Это продолжение и более углублённое изучение ${pr}, и пара не пересекается с твоим расписанием.`:`Вот вариант для тебя: ${slotTxt}. Пререквизитов нет, время подходит под твои пожелания и не пересекается с расписанием.`,card:c.id,o}}
+function findC(raw,t){const dg=(raw.match(/\d{4}/)||[])[0];let c=dg&&C.find(x=>x.id.includes(dg));if(!c&&/idex|1\.0\.1/.test(t))c=byId("IDEX1.0.1");
+ return c||C.find(x=>t.includes(x.id.toLowerCase())||t.includes(x.t.toLowerCase()))}
+const list=()=>S.enr.filter(e=>e.st=="enrolled").sort((a,b)=>a.day-b.day||a.s-b.s);
+const RX_DROP=/(убер|убр|удал|отмен|отпиш|сними|drop|remove)/,RX_SHOW=/что у меня|мо[её] расписан|покажи расписан/,
+ RX_YES=/^(да|ок|окей|угу|подходит|согласен|согласна|беру|давай|yes|confirm|подтвержда)/,RX_NO=/^(нет|не подходит|не хочу|другой|другое|reject)|альтернатив|другие варианты/,RX_NEXT=/следующ|дальше|ещё|еще|next/;
+function prefsFrom(t){let changed=false;
+ if(/после\s?обед|днём|днем|afternoon/.test(t)){S.prefs.time="afternoon";changed=true}
+ if(/утр|morning/.test(t)&&!/после/.test(t)){S.prefs.time="morning";changed=true}
+ const dm=[["понедел",0],["вторник",1],["сред",2],["четвер",3],["пятниц",4],["суббот",5]].find(x=>t.includes(x[0]));
+ if(dm&&/утр|с самого/.test(t)){S.prefs.except=dm[1];changed=true}return changed}
+function reply(raw){const t=raw.toLowerCase();let changed=false;
+ if(S.year==1){const p=S.enr.find(e=>e.st=="proposed");
+  if(RX_SHOW.test(t)){const en=list();return{t:en.length?"Сейчас в расписании:\n"+en.map(e=>`${DAYS[e.day]} ${tr([0,e.s])} — ${disp(byId(e.id))}`).join("\n")+(p?`\nЖдёт одобрения: ${disp(byId(p.id))} (${DAYS[p.day]}, ${tr([0,p.s])}).`:""):"Расписание пока пустое."}}
+  if(/убер|убр|удал|отмен|замен/.test(t))return{t:"На первом курсе расписание формирует университет, поэтому убрать пару нельзя. Можно одобрить предложенную пару или выбрать для неё другое время."};
+  if(p)return{t:`Тебе предложена пара ${disp(byId(p.id))} (${DAYS[p.day]}, ${tr([0,p.s])}). Открой «Расписание», нажми на жёлтый блок со знаком «?» и одобри его или выбери другое время.`};
+  return{t:"Твоё расписание первого курса полностью одобрено. Нажми на любую пару в «Расписании», чтобы переключить её на другой временной интервал. Самостоятельно выбирать курсы можно будет со второго курса."}}
+ if(RX_DROP.test(t)){
+  const en=list();if(!en.length)return{t:"В твоём расписании пока нет пар, убирать нечего."};
+  if(/(все|всё)\s*(пары|расписан|курсы)|очист/.test(t)){en.forEach(e=>unenroll(e.id));S.pend=null;return{t:`Убрал все пары (${en.length}). Расписание теперь пустое. Новые курсы можно добавить здесь или во вкладке «Курсы».`}}
+  let c=findC(raw,t);if(!c){if(/последн|эту|эти|её|ее/.test(t)||en.length==1)c=byId(en[en.length-1].id);else return{t:"Какую пару убрать? Сейчас в расписании: "+en.map(e=>disp(byId(e.id))).join(", ")+"."}}
+  const e=isEnr(c.id);if(!e||e.st!="enrolled")return{t:`${disp(c)} нет в твоём расписании.`};
+  unenroll(c.id);S.pend=null;return{t:`Убрал ${disp(c)} (${DAYS[e.day].toLowerCase()}, ${tr([0,e.s])}) из расписания. Передумала — нажми «Вернуть».`,undo:{id:c.id,o:[e.day,e.s]}}}
+ if(RX_SHOW.test(t)){const en=list();return{t:en.length?"Сейчас в расписании:\n"+en.map(e=>`${DAYS[e.day]} ${tr([0,e.s])} — ${disp(byId(e.id))}`).join("\n"):"Расписание пока пустое."}}
+ changed=prefsFrom(t);
+ const yes=RX_YES.test(t),no=RX_NO.test(t),next=RX_NEXT.test(t);
+ if(S.pend&&yes){const {id,o}=S.pend,r=enroll(id,o);S.pend=null;
+  if(!r.ok)return{multi:[{t:`Не удалось добавить ${disp(byId(id))}. ${r.reason} Предлагаю альтернативу:`},propose()]};
+  return{multi:[{t:`Готово: ${disp(byId(id))} добавлен в расписание (${DAYS[o[0]].toLowerCase()}, ${tr(o)}). Он уже виден во вкладке «Расписание».`,sched:1},{t:"Продолжаем. Вот следующий вариант с учётом твоих предпочтений:"},propose()]}}
+ if(S.pend&&no){S.rej.push(S.pend.id);return{multi:[{t:"Хорошо, этот вариант отклонён."},propose()]}}
+ if(next||changed||!S.pend){return{multi:[{t:changed?`Понял: учту предпочтения — ${S.prefs.time=="afternoon"?"послеобеденное время":S.prefs.time=="morning"?"утро":"без ограничений"}${S.prefs.except!=null?`, исключение — ${DAYS[S.prefs.except].toLowerCase()} с утра`:""}.`:"Подбираю следующий вариант."},propose()]}}
+ return{t:"Ответь «Да», чтобы подтвердить курс, «Нет» — чтобы отклонить. Можно написать «убери ECON 1200» или новые пожелания по времени."}}
+/* ---------- AI: OpenAI API через server.py ----------
+   Ключ OPENAI_API_KEY хранится в .env (или .env.local) на сервере и никогда не попадает в браузер.
+   Браузер отправляет на /api/chat только реплики и данные студента; системный промпт берётся из system_prompt.md. */
+let SRV=null;/* {ai:bool, model, provider} от server.py */
+const checkServer=()=>{if(!/^https?:/.test(location.protocol))return;fetch("/api/status",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j.ai=="boolean"){SRV=j;if(route()=="chat")draw()}}).catch(()=>{})};
+const viaServer=()=>!!(SRV&&SRV.ai),aiOn=viaServer,aiModel=()=>SRV&&SRV.model||"gpt-4o-mini";
+const AI_NAME="AI-помощник";/* в интерфейсе не показываем модель и компанию */
+/* Кандидаты для AI — только курсы своего года, без конфликтов и с выполненными пререквизитами */
+function candidates(n){const L=[];C.forEach(c=>{if(S.rej.includes(c.id)||chk(c.id))return;c.o.forEach(o=>{if(!clash(o,c.id))L.push({c,o,s:score(c,o)})})});
+ L.sort((a,b)=>b.s-a.s);const seen={},out=[];for(const x of L){seen[x.c.id]=(seen[x.c.id]||0)+1;if(seen[x.c.id]<=2)out.push(x);if(out.length>=n)break}return out}
+/* 1 курс: варианты переноса — тот же день, другой интервал, без пересечений */
+function retimeOptions(){const L=[];S.enr.forEach(e=>{const c=byId(e.id);slots(c).forEach(o=>{if((o[0]!=e.day||o[1]!=e.s||e.st=="proposed")&&!clash(o,e.id))L.push({e,c,o})})});return L}
+function aiContext1(){const en=list(),p=S.enr.filter(e=>e.st=="proposed"),pr=S.prefs;
+ return `СТУДЕНТ: 1 курс. Расписание формирует университет: записываться на новые курсы и убирать пары нельзя. Можно одобрить предложенную пару и переносить пары на другой временной интервал (9:30 / 12:00 / 14:30) в их день.
+ТЕКУЩЕЕ РАСПИСАНИЕ: ${en.map(e=>`${DAYS[e.day]} ${tr([0,e.s])} — ${disp(byId(e.id))} ${byId(e.id).t} (${byId(e.id).m}, ${byId(e.id).p})`).join("; ")||"пусто"}.
+ЖДУТ ОДОБРЕНИЯ: ${p.map(e=>`${disp(byId(e.id))} ${byId(e.id).t} — предложено ${DAYS[e.day]} ${tr([0,e.s])}`).join("; ")||"нет"}.
+ПРЕДПОЧТЕНИЯ: время — ${pr.time=="afternoon"?"после обеда":pr.time=="morning"?"утро":"не указано"}.
+ВАРИАНТЫ ВРЕМЕНИ (переносить и одобрять можно только так):
+${retimeOptions().map(x=>`- ${disp(x.c)} ${x.e.st=="proposed"?"(одобрить)":"(перенести)"} → ${DAYS[x.o[0]]} ${tr(x.o)} | тег: [[RETIME:${x.c.id}@${x.o[0]}@${x.o[1]}]]`).join("\n")||"нет свободных вариантов"}`}
+function aiContext(){if(S.year==1)return aiContext1();const en=list(),cand=candidates(14),p=S.prefs;
+ return `СТУДЕНТ: ${S.year} курс. Доступны для записи только курсы ${S.year} года обучения.
+ПРОЙДЕННЫЕ КУРСЫ: ${S.hist.map(id=>disp(byId(id))+" "+byId(id).t).join("; ")||"нет"}.
+ТЕКУЩЕЕ РАСПИСАНИЕ: ${en.map(e=>`${DAYS[e.day]} ${tr([0,e.s])} — ${disp(byId(e.id))} ${byId(e.id).t}`).join("; ")||"пусто"}.
+ПРЕДПОЧТЕНИЯ: время — ${p.time=="afternoon"?"после обеда":p.time=="morning"?"утро":"не указано"}${p.except!=null?`, исключение — ${DAYS[p.except]} утром`:""}.
+${S.pend?`ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ: ${disp(byId(S.pend.id))} (${DAYS[S.pend.o[0]]} ${tr(S.pend.o)}).\n`:""}КАНДИДАТЫ (можно предлагать только их):
+${cand.map(x=>`- ${disp(x.c)} — ${x.c.t} | ${DAYS[x.o[0]]} ${tr(x.o)} | ${x.c.m} | ${x.c.p} | ${x.c.cr} кр. | пререквизиты: ${x.c.pre.map(q=>disp(byId(q))).join(", ")||"нет"} | тег: [[PROPOSE:${x.c.id}@${x.o[0]}@${x.o[1]}]]`).join("\n")||"нет подходящих вариантов"}`}
+async function askAI(text){if(!viaServer())throw new Error("нет ключа");
+ const hist=[];S.msgs.slice(-12).filter(m=>m.t).forEach(m=>{const role=m.r=="u"?"user":"assistant",l=hist[hist.length-1];if(l&&l.role==role)l.content+="\n"+m.t;else hist.push({role,content:m.t})});
+ while(hist.length&&hist[0].role!="user")hist.shift();
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),45000);
+ try{const r=await fetch("/api/chat",{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({context:aiContext(),messages:hist.length?hist:[{role:"user",content:text}],max_tokens:700})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(r.status==401?"неверный ключ в .env":r.status==429?"лимит запросов или закончился баланс":(j.error&&j.error.message)||("HTTP "+r.status));
+  const ch=j.choices&&j.choices[0],out=ch&&ch.message&&ch.message.content;if(!out||!out.trim())throw new Error("модель вернула пустой ответ");
+  return{text:out,model:j.model||aiModel(),prov:"openai"}}
+ catch(e){throw new Error(e.name=="AbortError"?"модель не ответила вовремя":e.message)}finally{clearTimeout(to)}}
+/* Ответ модели проверяется локально: предложить можно только допустимый курс, а запись — только после подтверждения */
+function applyAI(res,raw){let t=res.text;const out=[];const pm=t.match(/\[\[\s*PROPOSE\s*:\s*([A-Za-z0-9.]+)\s*@\s*(\d)\s*@\s*(\d{3})\s*\]\]/i),dm=t.match(/\[\[\s*DROP\s*:\s*([A-Za-z0-9.]+)\s*\]\]/i),rm=t.match(/\[\[\s*RETIME\s*:\s*([A-Za-z0-9.]+)\s*@\s*(\d)\s*@\s*(\d{3})\s*\]\]/i);
+ if(S.year==1){t=t.replace(/\[\[[^\]]*\]\]/g,"").replace(/\*\*/g,"").trim();const item={t:t||"Готово.",ai:res.model,prov:res.prov};
+  if(rm){const c=byId(rm[1])||byId(rm[1].toUpperCase()),e=c&&isEnr(c.id),o=[+rm[2],+rm[3]];
+   if(e){const was=e.st,x=retime(c.id,o);if(x.ok){if(was=="proposed"){e.st="enrolled";S.audit.push({a:"approve",id:c.id,at:Date.now()});save()}item.moved={id:c.id,o,approved:was=="proposed"}}}}
+  return[item]}
+ t=t.replace(/\[\[[^\]]*\]\]/g,"").replace(/\*\*/g,"").trim();const item={t:t||"Готово.",ai:res.model,prov:res.prov};
+ if(dm){const c=byId(dm[1].toUpperCase())||byId(dm[1]),e=c&&isEnr(c.id);if(e&&e.st=="enrolled"){unenroll(c.id);S.pend=null;item.undo={id:c.id,o:[e.day,e.s]}}}
+ if(pm){const id=(byId(pm[1])||byId(pm[1].toUpperCase())||{}).id,o=[+pm[2],+pm[3]],c=id&&byId(id);
+  if(c&&!chk(id)&&c.o.some(x=>x[0]==o[0]&&x[1]==o[1])&&!clash(o,id)){S.pend={type:"enroll",id,o};item.card=id;item.o=o}}
+ out.push(item);
+ if(!item.card&&!item.undo&&/подбер|предлож|посовет|рекоменд|вариант|пары на|курс[ыа]? на/.test(raw.toLowerCase())){const p=propose();if(p.card)out.push(p)}
+ return out}
+function aiSettings(){
+ ask(`<h2>${AI_NAME}</h2><p class="meta">${viaServer()?AI_NAME+" подключён: ключ берётся из файла .env на сервере — вводить его здесь не нужно.":SRV?"Ключ не найден. Впиши OPENAI_API_KEY в файл .env и перезапусти <b>python server.py</b>.":"Запусти сайт через <b>python server.py</b> и впиши ключ в файл .env. Ключ хранится только на сервере и не попадает в браузер."} Без ключа чат работает в демо-режиме.</p>`)}
+/* ---------- views ---------- */
+const route=()=>(location.hash||"#welcome").slice(1);
+function shell(h){const r=route();const L=[["schedule","Расписание"],["history","История"],["courses","Курсы"],["chat","AI chat"]].filter(l=>allowed(l[0]));
+ return `<header class="top"><a class="logo script" href="#schedule">UniFlow</a><nav aria-label="Основная навигация">${L.map(l=>`<a href="#${l[0]}" ${r==l[0]?'aria-current="page"':""}>${l[1]}</a>`).join("")}</nav><span class="who">${esc(S.email)} · ${S.year} курс</span><button class="btn alt sm" id="out">Выйти</button></header><main id="main">${h}</main>${r!="chat"&&allowed("chat")?`<a class="ai-fab" href="#chat" aria-label="Открыть AI chat">AI</a>`:""}`}
+const vWelcome=()=>`<div class="center"><div class="step" aria-hidden="true"></div><h1 class="brand script">Welcome to UniFlow</h1><p style="max-width:420px">Планируй семестр вместе с AI-советником: курсы, время и расписание в одном месте.</p><button class="btn" id="go">Sign in</button></div>`;
+function vLogin(){let last="";try{last=localStorage.getItem("uf2_last")||""}catch(x){}
+ return `<div class="center"><div class="panel"><h1 class="script">UniFlow</h1><form id="lf" novalidate><label for="em">Логин (email студента)</label><input class="inp" id="em" type="email" list="ul" autocomplete="email" placeholder="student@university.edu" value="${esc(last)}"><datalist id="ul">${users().map(u=>`<option value="${esc(u)}">`).join("")}</datalist><label for="pw">Пароль</label><div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"><button type="button" id="sh" aria-label="Показать пароль">Показать</button></div><label for="yr">Курс обучения</label><select class="inp" id="yr"><option value="1">1 курс — только расписание от университета</option><option value="2">2 курс — курсы второго года</option><option value="3">3 курс — курсы третьего года</option><option value="4">4 курс — курсы четвёртого года</option></select><p class="meta" style="margin:6px 12px 0">Известный email откроет свои сохранённые данные. Если выбрать другой курс, профиль создаётся заново под этот курс.</p><p class="err" id="er" role="alert"></p><div style="text-align:center;margin-top:12px"><button class="btn" id="nx">Next</button></div></form><p class="meta" style="text-align:center">Демо: подойдёт любой email и любой пароль.</p></div></div>`}
+function grid(){if(!S.enr.length&&!S.pend)return `<p class="empty" style="font-size:16px;padding:24px;background:var(--cream);border-radius:20px">Расписание пока пустое.${S.year==1?" Университет скоро предложит пары.":" Загляни во вкладку «Курсы» или спроси AI chat."}</p>`;
+ const rows=SL.map(s=>`<tr><td class="tm">${fmt(s)}–${fmt(s+120)}</td>${DAYS.map((_,d)=>{const it=S.enr.filter(e=>e.day==d&&e.s==s).map(e=>({id:e.id,st:e.st}));
+  if(S.pend&&S.pend.o[0]==d&&S.pend.o[1]==s)it.push({id:S.pend.id,st:"chat"});
+  return `<td>${it.map(x=>`<button class="blk ${x.st=="enrolled"?"":x.st=="proposed"?"prop":"chat"}" data-b="${x.id}" data-st="${x.st}"><b>${x.st=="proposed"?"? ":""}${disp(byId(x.id))}</b><small>${tr([0,s])}</small>${x.st=="chat"?"<small>предложено в чате</small>":x.st=="proposed"?"<small>выбери время</small>":""}</button>`).join("")}</td>`}).join("")}</tr>`).join("");
+ const ed=DAYS.map((d,i)=>S.enr.some(e=>e.day==i)?"":d).filter(Boolean);
+ return `<div class="tt-wrap" tabindex="0" aria-label="Недельное расписание, прокручивается по горизонтали"><table class="tt"><thead><tr><th></th>${SH.map((d,i)=>`<th title="${DAYS[i]}">${d}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><div class="legend"><span><i class="dot" style="background:var(--forest)"></i>Записан</span>${S.year==1?`<span><i class="dot" style="background:var(--yellow)"></i>? — предложена, нужно одобрить</span>`:`<span><i class="dot" style="border:2px dashed var(--olive)"></i>Предложено в чате</span>`}</div>${ed.length?`<p class="empty">Нет занятий: ${ed.join(", ")}.</p>`:""}`}
+const vSched=()=>shell(`<h1 class="title script">Мой график</h1><p class="meta">${S.year==1?"Нажми «?», чтобы одобрить пару или выбрать для неё другое время. Нажми на любую другую пару, чтобы изменить её время или переключить временной интервал.":"Нажми на блок, чтобы увидеть детали или убрать пару."}</p>${grid()}`);
+const opts=(a,all)=>`<option value="">${all}</option>`+a.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join("");
+const dayO=DAYS.map((d,i)=>[i,d]),timeO=SL.map(s=>[s,tr([0,s])]);
+const meets=(c,d,s)=>(d===""||c.o.some(o=>o[0]==d))&&(s===""||c.o.some(o=>o[1]==s));
+function vHist(){const profs=[...new Set(C.map(c=>c.p))].map(p=>[p,p]);
+ let rows=C.filter(c=>isDone(c.id)||isEnr(c.id));rows=rows.filter(c=>{const e=isEnr(c.id);return(flt.day===""||(e?e.day==flt.day:meets(c,flt.day,"")))&&(flt.time===""||(e?e.s==flt.time:meets(c,"",flt.time)))&&(!flt.mode||c.m==flt.mode)&&(!flt.prof||c.p==flt.prof)});
+ const st=c=>{const e=isEnr(c.id);return isDone(c.id)?["done","Пройден"]:e.st=="proposed"?["demo","Предложен ?"]:["on","Записан"]};
+ return shell(`<h1 class="title script">History</h1><div class="filters" role="group" aria-label="Фильтры"><select id="fd" aria-label="День">${opts(dayO,"DAY: все")}</select><select id="ft" aria-label="Время">${opts(timeO,"TIME: все")}</select><select id="fm" aria-label="Формат">${opts([["Offline","Offline"],["Online","Online"]],"OFF/ONL: все")}</select><select id="fp" aria-label="Преподаватель">${opts(profs,"PROF: все")}</select><button class="btn alt sm" id="fr">Сбросить</button></div>
+ <div class="cards">${rows.map(c=>`<article class="card"><span class="tag ${st(c)[0]}" style="align-self:flex-start">${st(c)[1]}</span><h3>${disp(c)} — ${c.t}</h3><p class="meta">${isEnr(c.id)&&!isDone(c.id)?DAYS[isEnr(c.id).day]+", "+tr([0,isEnr(c.id).s]):when(c)}<br>${c.m} · ${c.p} · ${c.cr} кр.<br>Оценка: Not provided</p><button class="btn alt sm" data-i="${c.id}">Подробнее</button></article>`).join("")||`<p class="empty">Здесь пока ничего нет${flt.day!==""||flt.time!==""||flt.mode||flt.prof?" по выбранным фильтрам":""}.</p>`}</div>`)}
+function vCourses(){const Y=S.year,inLv=c=>lvl(c)==Y||(cq.lv=="up"&&lvl(c)>Y)||isEnr(c.id);
+ let rows=C.filter(c=>inLv(c)&&(disp(c)+c.id+c.t).toLowerCase().includes(cq.q.toLowerCase())&&meets(c,cq.day,cq.time)&&(!cq.mode||c.m==cq.mode)).sort((a,b)=>lvl(a)-lvl(b));
+ return shell(`<h1 class="title script">Courses</h1><p class="meta">Ты на ${Y} курсе: открыты и доступны для записи курсы ${Y} года обучения.</p><div class="filters"><select id="cl" aria-label="Год обучения"><option value="">Курсы ${Y} года</option>${Y<4?`<option value="up">${Y} курс и старше</option>`:""}</select><input id="cs" type="search" placeholder="Поиск по коду или названию" aria-label="Поиск" value="${esc(cq.q)}"><select id="cd" aria-label="День">${opts(dayO,"День: все")}</select><select id="ct" aria-label="Время">${opts(timeO,"Время: все")}</select><select id="cm" aria-label="Формат">${opts([["Offline","Offline"],["Online","Online"]],"Формат: все")}</select></div>
+ <div class="cards">${rows.map(c=>{const d=isDone(c.id),e=isEnr(c.id),r=chk(c.id);return `<article class="card"><div><span class="tag ${d?"done":e?"on":lvl(c)>Y?"done":""}">${d?"Пройден":e?(e.st=="proposed"?"Предложен ?":"Записан"):lvl(c)>Y?"Откроется на "+lvl(c)+" курсе":"Доступен"}</span> <span class="tag">${lvl(c)} курс</span> <span class="tag demo">Demo</span></div><h3>${disp(c)} — ${c.t}</h3><p>${c.d}</p><p class="meta">${when(c)} · ${c.m}<br>${c.p} · ${c.cr} кр.<br>Пререквизиты: ${c.pre.map(p=>disp(byId(p))).join(", ")||"нет"}</p>${!d&&!e&&r?`<p class="err" style="min-height:0;font-weight:600">${r}</p>`:""}<div style="display:flex;gap:8px;margin-top:auto"><button class="btn alt sm" data-i="${c.id}">Подробнее</button>${d||e||lvl(c)!=Y?"":`<button class="btn sm" data-en="${c.id}" ${r?"disabled":""}>Записаться</button>`}</div></article>`}).join("")||`<p class="empty">Курсы не найдены.</p>`}</div>`)}
+function msgHTML(m,i,live){let h=m.t?`<div class="bub ${m.r}">${esc(m.t)}</div>`:"";
+ if(m.ai)h+=`<div class="meta" style="align-self:flex-start;margin:-6px 0 0 14px;font-size:12px">${AI_NAME}</div>`;
+ if(m.card){const c=byId(m.card);h+=`<div class="rec"><b>${disp(c)} — ${c.t}</b><br>${DAYS[m.o[0]]}, ${tr(m.o)} · ${c.m} · ${c.p}${live?`<div class="row"><button class="btn sm" data-ok="1">Подтвердить</button><button class="btn alt sm" data-no="1">Отклонить</button><button class="btn alt sm" data-alt="1">Другие варианты</button></div>`:`<div class="meta">${isEnr(c.id)?"В расписании":"Не добавлено"}</div>`}</div>`}
+ if(m.moved){const c=byId(m.moved.id);h+=`<div class="rec"><b>${disp(c)} — ${c.t}</b><br>${m.moved.approved?"Одобрено":"Перенесено"}: ${DAYS[m.moved.o[0]]}, ${tr(m.moved.o)}<div class="meta">Изменение уже в «Расписании».</div></div>`}
+ if(m.undo){const back=isEnr(m.undo.id);h+=`<div class="rec"><b>${disp(byId(m.undo.id))}</b> убрана из расписания<div class="row"><button class="btn alt sm" data-undo="${i}" ${back?"disabled":""}>${back?"Уже в расписании":"Вернуть"}</button></div></div>`}return h}
+function vChat(){const li=S.msgs.map((m,i)=>m.card?i:-1).filter(i=>i>=0).pop();
+ const k=aiOn();
+ return shell(`<h1 class="title script">AI chat</h1><div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><span class="tag ${k?"on":"demo"}">${k?AI_NAME+" подключён":AI_NAME+" · демо-режим"}</span><button class="btn alt sm" id="ais">Настроить AI</button></div><div class="chips">${(S.year==1?["Помоги одобрить предложенную пару в удобное время","Перенеси мои пары на время после обеда, где это возможно","Что у меня в расписании?","Как устроено расписание первого курса?"]:["На основе моей истории, помоги подобрать пары на следующий семестр. Мне подходит послеобеденное время, а в среду с самого утра.","Покажи другие варианты","Убери последнюю пару","Что у меня в расписании?"]).map(x=>`<button class="btn alt sm" data-chip="${esc(x)}">${esc(x.slice(0,42))}${x.length>42?"…":""}</button>`).join("")}</div>
+ <section class="chat" aria-label="Чат с AI-советником"><div class="msgs" id="ms" aria-live="polite">${S.msgs.map((m,i)=>msgHTML(m,i,i==li&&S.pend&&S.pend.id==m.card)).join("")}${typing?`<div class="typing" aria-label="AI печатает"><i></i><i></i><i></i></div>`:""}</div><form class="composer" id="cf"><textarea id="ci" rows="1" aria-label="Сообщение" placeholder="Напиши сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea><button class="btn" id="cb" ${busy?"disabled":""}>Send</button></form></section>`)}
+/* Действия с расписанием (подтвердить/отклонить/убрать/показать) выполняются локально и надёжно; остальное — через AI-модель */
+const localCmd=t=>RX_DROP.test(t)||RX_SHOW.test(t)||(S.pend&&(RX_YES.test(t)||RX_NO.test(t)||RX_NEXT.test(t)));
+function sendMsg(text){if(busy||!text.trim()||!allowed("chat"))return;busy=true;typing=true;S.msgs.push({r:"u",t:text});save();draw();
+ const finish=items=>{let ad=0;items.forEach(i=>{S.msgs.push({r:"a",t:i.t,card:i.card,o:i.o,undo:i.undo,moved:i.moved,ai:i.ai,prov:i.prov});if(i.sched)ad=1;if(i.moved)ad=2});
+  busy=false;typing=false;save();if(ad==1)toast("Пара добавлена в расписание");if(ad==2)toast("Расписание обновлено");draw()};
+ const local=note=>{const r=reply(text),items=r.multi||[r];if(note)items[0]={...items[0],t:note+"\n\n"+items[0].t};finish(items)};
+ const t=text.toLowerCase();
+ if(!aiOn()||localCmd(t))return setTimeout(()=>local(),700+Math.random()*300);
+ prefsFrom(t);
+ askAI(text).then(res=>finish(applyAI(res,text))).catch(e=>local(`AI недоступен (${e.message}). Отвечаю в демо-режиме:`))}
+function actPending(k){if(busy||!S.pend)return;sendMsg(k=="ok"?"Да, подходит":k=="no"?"Нет, не подходит":"Покажи другие варианты")}
+/* ---------- render + events ---------- */
+function draw(){const r=route();if(!S)load();
+ if(!S&&r!="welcome"&&r!="login"){location.hash="#login";return}
+ if(S&&(r=="welcome"||r=="login")){location.hash="#schedule";return}
+ /* 1 курс: History, Courses и AI chat закрыты и через прямые ссылки */
+ if(S&&!allowed(r)){$("#dlg").open&&$("#dlg").close();location.hash="#schedule";if(S.year==1)setTimeout(()=>toast("На первом курсе доступны только расписание и AI chat",1),50);return}
+ const V={welcome:vWelcome,login:vLogin,schedule:vSched,history:vHist,courses:vCourses,chat:vChat},ms0=$("#ms"),atB=!ms0||(ms0.scrollHeight-ms0.scrollTop-ms0.clientHeight<80),ks=ms0?ms0.scrollTop:0;
+ $("#app").innerHTML=(V[r]||vWelcome)();document.title="UniFlow — "+({welcome:"Welcome",login:"Sign in",schedule:"Расписание",history:"История",courses:"Курсы",chat:"AI chat"}[r]||"");
+ bind(r);const ms=$("#ms");if(ms)ms.scrollTop=atB?ms.scrollHeight:ks}
+function bind(r){const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};
+ on("#go","onclick",()=>location.hash="#login");
+ on("#out","onclick",()=>{try{localStorage.removeItem("uf2_cur")}catch(x){}S=null;location.hash="#welcome";draw()});
+ if(r=="login"){on("#sh","onclick",()=>{const p=$("#pw"),h=p.type=="password";p.type=h?"text":"password";$("#sh").textContent=h?"Скрыть":"Показать"});
+  $("#lf").onsubmit=e=>{e.preventDefault();const em=$("#em").value.trim(),pw=$("#pw").value,er=$("#er");
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){er.textContent="Введи корректный email, например arina@university.edu";return}
+   if(!pw){er.textContent="Введи пароль";return}
+   const b=$("#nx");b.disabled=true;b.textContent="Вход…";const yr=+$("#yr").value;
+   setTimeout(()=>{try{localStorage.setItem("uf2_cur",em);localStorage.setItem("uf2_last",em);const u=users();if(!u.map(x=>x.toLowerCase()).includes(em.toLowerCase()))localStorage.setItem("uf2_users",JSON.stringify([...u,em]))}catch(x){}
+    S=loadUser(em);if(!S||S.year!=yr)S=seed(em,yr);save();location.hash="#schedule";draw()},600)}
+  /* Для известного email сразу подставляем его курс; если выбрать другой — профиль создаётся под новый курс */
+  const syncYr=()=>{const u=loadUser($("#em").value.trim());if(u)$("#yr").value=String(u.year)};$("#em").onchange=syncYr;syncYr()}
+ document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>info(b.dataset.i));
+ document.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>blockClick(b.dataset.b,b.dataset.st));
+ if(r=="history"){const m={fd:"day",ft:"time",fm:"mode",fp:"prof"};Object.keys(m).forEach(k=>{const e=$("#"+k);e.value=flt[m[k]];e.onchange=()=>{flt[m[k]]=e.value;draw()}});$("#fr").onclick=()=>{flt={day:"",time:"",mode:"",prof:""};draw()}}
+ if(r=="courses"){const m={cd:"day",ct:"time",cm:"mode",cl:"lv"};Object.keys(m).forEach(k=>{const e=$("#"+k);e.value=cq[m[k]];e.onchange=()=>{cq[m[k]]=e.value;draw()}});
+  $("#cs").oninput=e=>{cq.q=e.target.value;const p=e.target.selectionStart;draw();const n=$("#cs");n.focus();n.setSelectionRange(p,p)};
+  document.querySelectorAll("[data-en]").forEach(b=>b.onclick=()=>{const id=b.dataset.en;picker(id,null,o=>{const x=enroll(id,o);if(x.ok)toast(disp(byId(id))+" добавлен в расписание");else toast(x.reason,1);draw()},"Записаться","Выбери день и время, затем подтверди запись.")})}
+ if(r=="chat"){const ci=$("#ci");$("#ais").onclick=aiSettings;$("#cf").onsubmit=e=>{e.preventDefault();const v=ci.value;ci.value="";sendMsg(v)};
+  ci.onkeydown=e=>{if(e.key=="Enter"&&!e.shiftKey){e.preventDefault();$("#cf").requestSubmit()}};
+  document.querySelectorAll("[data-chip]").forEach(b=>b.onclick=()=>sendMsg(b.dataset.chip));
+  document.querySelectorAll("[data-ok]").forEach(b=>b.onclick=()=>actPending("ok"));
+  document.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>actPending("no"));
+  document.querySelectorAll("[data-alt]").forEach(b=>b.onclick=()=>actPending("alt"));
+  document.querySelectorAll("[data-undo]").forEach(b=>b.onclick=()=>{const u=S.msgs[+b.dataset.undo].undo,x=enroll(u.id,u.o);toast(x.ok?"Пара возвращена":x.reason,!x.ok);draw()});
+  if(!typing&&matchMedia("(min-width:700px)").matches)ci.focus()}}
+addEventListener("hashchange",draw);draw();checkServer();
+</script>
+</body>
+</html>

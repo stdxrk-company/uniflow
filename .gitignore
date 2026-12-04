@@ -1,0 +1,16 @@
+# Секреты
+.env
+.env.*
+!.env.local.example
+
+# Python
+__pycache__/
+*.pyc
+
+# Система
+.DS_Store
+Thumbs.db
+~$*.pptx
+
+# Локальные настройки инструментов
+.claude/

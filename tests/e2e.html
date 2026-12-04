@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>UniFlow — E2E тесты</title>
+<style>
+body{font:14px/1.45 system-ui,sans-serif;margin:16px;background:#f6f7f5;color:#1d2b22}
+h1{margin:0 0 8px}#sum{font-weight:700;margin:8px 0}
+table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:3px 6px;vertical-align:top}
+.pass{color:#1f6d3a}.fail{color:#a23b2a;font-weight:700}.err{white-space:pre-wrap;color:#a23b2a;font-size:12px}
+#stage iframe{width:1280px;height:800px;border:1px solid #999;background:#fff}
+</style>
+</head>
+<body>
+<h1>UniFlow — E2E тесты</h1>
+<p>Открой <code>/tests/e2e.html</code> на запущенном <code>server.py</code>. Запросы к OpenAI в тестах подменяются — ключ не тратится.</p>
+<div id="sum">Запуск…</div>
+<table id="res"></table>
+<div id="stage"></div>
+<script>
+/* ================== мини-фреймворк ================== */
+/* ошибка в самом файле тестов не должна молча вешать прогон */
+window.addEventListener("error", e => { const rep = new URLSearchParams(location.search).get("report"); if (rep) fetch(rep + "done", { method: "POST", mode: "no-cors", body: JSON.stringify({ pass: 0, fail: 1, total: 1, results: [{ name: "загрузка e2e.html", ok: false, ms: 0, error: String(e.message) }] }) }) });
+const APP = "../uniflow.html";
+const PARAMS = new URLSearchParams(location.search);
+const T = [];
+const test = (name, fn) => T.push({ name, fn });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let frame, W, D, calls = [];
+
+class AssertionError extends Error {}
+const assert = (c, m) => { if (!c) throw new AssertionError(m || "assert failed") };
+const eq = (a, b, m) => { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new AssertionError((m ? m + ": " : "") + "ожидалось " + B + ", получено " + A) };
+const has = (s, sub, m) => assert(String(s).includes(sub), (m ? m + ": " : "") + JSON.stringify(sub) + " не найдено в " + JSON.stringify(String(s).slice(0, 300)));
+const hasNot = (s, sub, m) => { const i = String(s).indexOf(sub); assert(i < 0, (m ? m + ": " : "") + "не должно быть " + JSON.stringify(sub) + " … " + JSON.stringify(String(s).slice(Math.max(0, i - 120), i + 80))) };
+async function waitFor(fn, ms = 4000, msg) {
+  const t0 = Date.now(); let last;
+  while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v } catch (e) { last = e } await sleep(25) }
+  throw new AssertionError("timeout: " + (msg || fn.toString()) + (last ? " (" + last.message + ")" : ""));
+}
+
+/* ---------- работа с приложением в iframe ---------- */
+const ev = code => W.eval(code);              // доступ к глобальным let/const приложения
+const $ = s => D.querySelector(s), $$ = s => [...D.querySelectorAll(s)];
+const txt = s => ($(s) || {}).textContent || "";
+const hash = () => W.location.hash;
+function clearStore() { Object.keys(localStorage).filter(k => k.startsWith("uf2_")).forEach(k => localStorage.removeItem(k)) }
+
+/* Ответы /api/* в тестах задаёт сам тест. Любой другой сетевой запрос из приложения — ошибка теста. */
+function installFetch(handler) {
+  calls = [];
+  W.fetch = async (url, opts = {}) => {
+    calls.push({ url: String(url), opts });
+    if (handler) return handler(String(url), opts);
+    throw new W.TypeError("network disabled in tests");
+  };
+}
+const jsonResponse = (obj, status = 200) => new W.Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+
+async function boot(h = "#welcome", { keep = false } = {}) {
+  if (!keep) clearStore();
+  if (frame) frame.remove();
+  frame = document.createElement("iframe");
+  document.getElementById("stage").append(frame);
+  await new Promise(r => { frame.onload = r; frame.src = APP + h });
+  W = frame.contentWindow; D = W.document;
+  /* дождаться первого /api/status приложения, затем выключить сеть и сбросить SRV (демо-режим) */
+  if (/^https?:/.test(W.location.protocol)) {
+    await waitFor(() => W.performance.getEntriesByType("resource").some(e => e.name.includes("/api/status")), 3000, "/api/status").catch(() => {});
+    await sleep(60);
+  }
+  installFetch(null);
+  ev("SRV=null");
+  ev("draw()");
+  await sleep(30);
+}
+async function go(h) { if (W.location.hash === h) ev("draw()"); else W.location.hash = h; await sleep(80); await waitFor(() => !ev("busy"), 3000); await sleep(20) }
+
+async function login(email, year, { pw = "pass", expectOk = true } = {}) {
+  if (hash() !== "#login") await go("#login");
+  await waitFor(() => $("#lf"), 3000, "форма входа");
+  $("#em").value = email; $("#em").dispatchEvent(new W.Event("change"));
+  if (year != null) $("#yr").value = String(year);
+  $("#pw").value = pw;
+  $("#nx").click();
+  if (expectOk) {
+    await waitFor(() => hash() === "#schedule" && $("header.top"), 4000, "вход в кабинет");
+    await sleep(30);
+  }
+}
+async function logout() { $("#out").click(); await waitFor(() => hash() === "#welcome", 2000); await sleep(30) }
+
+const navLabels = () => $$("nav a").map(a => a.textContent);
+const dlgOpen = () => $("#dlg").open;
+async function confirmDialog() { assert(dlgOpen(), "диалог должен быть открыт"); $("#okb").click(); await sleep(60) }
+function closeDialog() { if (dlgOpen()) $("#dlg").close() }
+const lastToast = () => { const t = $$(".toast"); return t.length ? t[t.length - 1].textContent : "" };
+const S = () => ev("S");
+const enrolled = () => S().enr.filter(e => e.st === "enrolled").map(e => e.id);
+const lvlOf = id => ev(`lvl(byId(${JSON.stringify(id)}))`);
+const histFor = y => ev(`HIST_BY_YEAR(${y})`);
+
+async function selectOption(selector, value) { const s = $(selector); s.value = String(value); s.dispatchEvent(new W.Event("change")); await sleep(60) }
+/* выбрать в диалоге-пикере вариант day/slot и подтвердить */
+async function pickSlot(day, s) {
+  const sel = $("#sl"); assert(sel, "в диалоге нет выбора времени");
+  const O = [...sel.options].map(o => o.textContent);
+  const label = ev(`DAYS[${day}]+", "+tr([0,${s}])`);
+  const i = O.findIndex(t => t.startsWith(label));
+  assert(i >= 0, "нет варианта " + label + " среди " + JSON.stringify(O));
+  assert(!sel.options[i].disabled, "вариант " + label + " недоступен");
+  sel.value = String(i); await confirmDialog();
+}
+async function chat(text) {
+  $("#ci").value = text; $("#cf").requestSubmit();
+  await sleep(30); await waitFor(() => !ev("busy"), 8000, "ответ чата"); await sleep(40);
+}
+const bubbles = () => $$(".bub.a").map(b => b.textContent);
+const lastBubble = () => { const b = bubbles(); return b[b.length - 1] || "" };
+
+/* ================== 1. Регистрация и вход ================== */
+test("Регистрация: 4 отдельных варианта курса (1, 2, 3, 4), без объединения", async () => {
+  await boot("#login");
+  const o = $$("#yr option");
+  eq(o.map(x => x.value), ["1", "2", "3", "4"], "значения");
+  o.forEach((x, i) => has(x.textContent, (i + 1) + " курс", "подпись варианта " + (i + 1)));
+  eq(new Set(o.map(x => x.textContent)).size, 4, "все подписи разные");
+  hasNot(o.map(x => x.textContent).join("|"), "2–4");
+});
+test("Вход: проверка email и пароля как в исходной версии", async () => {
+  await boot("#login");
+  await login("not-an-email", 2, { expectOk: false });
+  has(txt("#er"), "корректный email"); eq(hash(), "#login");
+  await login("a@u.edu", 2, { pw: "", expectOk: false });
+  has(txt("#er"), "пароль"); eq(hash(), "#login");
+  eq(localStorage.getItem("uf2_cur"), null, "сессия не создана");
+});
+test("Вход: кнопка «Показать/Скрыть» пароль", async () => {
+  await boot("#login");
+  eq($("#pw").type, "password"); $("#sh").click(); eq($("#pw").type, "text"); eq(txt("#sh"), "Скрыть");
+  $("#sh").click(); eq($("#pw").type, "password");
+});
+test("Welcome → Sign in → форма входа; без входа кабинет недоступен", async () => {
+  await boot("#welcome");
+  has(txt("h1"), "Welcome to UniFlow"); $("#go").click(); await sleep(80); eq(hash(), "#login");
+  for (const r of ["#schedule", "#history", "#courses", "#chat"]) { await go(r); eq(hash(), "#login", r + " без входа") }
+});
+for (const y of [1, 2, 3, 4]) test(`Вход на ${y} курс: курс сохраняется в профиле и виден в шапке`, async () => {
+  await boot("#login");
+  await login(`y${y}@u.edu`, y);
+  eq(S().year, y); has(txt(".who"), `${y} курс`); has(txt(".who"), `y${y}@u.edu`);
+  eq(localStorage.getItem("uf2_cur"), `y${y}@u.edu`);
+  eq(JSON.parse(localStorage.getItem(`uf2_y${y}@u.edu`)).year, y, "профиль сохранён");
+});
+test("Выход: сессия закрыта, возврат на Welcome", async () => {
+  await boot("#login"); await login("out@u.edu", 3); await logout();
+  eq(localStorage.getItem("uf2_cur"), null); await go("#schedule"); eq(hash(), "#login");
+});
+test("Известный email с тем же курсом открывает сохранённые данные", async () => {
+  await boot("#login"); await login("keep@u.edu", 2);
+  eq(ev(`enroll("CS2201").ok`), true); await logout();
+  await login("keep@u.edu", 2);
+  assert(enrolled().includes("CS2201"), "запись сохранилась");
+});
+test("Известный email: курс подставляется в форму автоматически", async () => {
+  await boot("#login"); await login("auto@u.edu", 3); await logout(); await go("#login");
+  $("#em").value = "auto@u.edu"; $("#em").dispatchEvent(new W.Event("change")); eq($("#yr").value, "3");
+});
+test("Баг «пропали разделы»: email был на 1 курсе, вход с 2/3/4 курсом даёт полный интерфейс", async () => {
+  await boot("#login");
+  for (const y of [2, 3, 4]) {
+    await login("arina@university.edu", 1); eq(navLabels(), ["Расписание", "AI chat"]); await logout();
+    await login("arina@university.edu", y);
+    eq(S().year, y); eq(navLabels(), ["Расписание", "История", "Курсы", "AI chat"], `${y} курс`);
+    assert($(".ai-fab"), "жёлтая иконка AI"); await logout();
+  }
+});
+test("Профиль с неверным курсом (испорчен в localStorage) не открывается", async () => {
+  localStorage.setItem("uf2_cur", "bad@u.edu");
+  localStorage.setItem("uf2_bad@u.edu", JSON.stringify({ email: "bad@u.edu", year: 7, hist: [], enr: [], prefs: {}, rej: [], msgs: [], audit: [] }));
+  await boot("#schedule", { keep: true });
+  eq(hash(), "#login"); eq(S(), null);
+});
+test("Профиль с курсом-строкой \"2\" (старый формат) открывается как 2 курс", async () => {
+  localStorage.setItem("uf2_cur", "old@u.edu");
+  localStorage.setItem("uf2_old@u.edu", JSON.stringify({ email: "old@u.edu", year: "2", hist: [], enr: [], prefs: { time: null, except: null }, rej: [], pend: null, msgs: [], audit: [] }));
+  await boot("#schedule", { keep: true });
+  eq(S().year, 2); eq(navLabels().length, 4);
+});
+
+/* ================== 2. Первый курс ================== */
+test("1 курс: в навигации только «Расписание» и «AI chat», нет History/Courses", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  eq(navLabels(), ["Расписание", "AI chat"]);
+  for (const h of ["#history", "#courses"]) assert(!$(`a[href="${h}"]`), "ссылка " + h);
+});
+test("1 курс: жёлтая иконка AI есть и открывает чат", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  assert($(".ai-fab"), "иконка AI"); hasNot($("#app").innerHTML, 'href="#history"'); hasNot($("#app").innerHTML, 'href="#courses"');
+  $(".ai-fab").click(); await sleep(80); eq(hash(), "#chat"); has(txt("h1"), "AI chat"); assert(!$(".ai-fab"), "на чате иконки нет");
+});
+test("1 курс: прямые ссылки #history, #courses не открываются", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  for (const h of ["#history", "#courses", "#unknown"]) {
+    await go(h);
+    eq(hash(), "#schedule", h);
+    has(txt("h1"), "Мой график"); hasNot(D.title, "История"); hasNot(D.title, "Курсы");
+    assert(!$("#cs") && !$("#fd"), "элементы закрытого раздела");
+  }
+  has(lastToast(), "доступны только расписание и AI chat");
+});
+test("1 курс: прямая ссылка при открытии страницы с нуля", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  for (const h of ["#courses", "#history"]) { await boot(h, { keep: true }); eq(hash(), "#schedule", h) }
+  await boot("#chat", { keep: true }); eq(hash(), "#chat"); has(txt("h1"), "AI chat");
+});
+test("1 курс: ограничение на уровне логики (запись и удаление пар недоступны)", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  const before = JSON.stringify(S().enr);
+  const r = ev(`enroll("ART1010",[${ev('byId("ART1010").o[0]')}])`);
+  eq(r.ok, false); has(r.reason, "первом курсе");
+  eq(ev(`chk("CS2201")`) !== null, true);
+  eq(ev(`unenroll("PHIL1212")`), false);
+  eq(JSON.stringify(S().enr), before, "расписание не изменилось");
+  has(ev(`reply("убери PHIL1212")`).t, "убрать пару нельзя");
+  eq(ev("propose().card||null"), null, "подбор курсов ничего не предлагает");
+});
+test("1 курс: AI chat в демо-режиме отвечает как в исходной версии", async () => {
+  await boot("#login"); await login("f1@u.edu", 1); await go("#chat");
+  has(bubbles()[0], "На первом курсе расписание формирует университет");
+  eq($$("[data-chip]").length, 4); has($$("[data-chip]")[0].dataset.chip, "одобрить");
+  await chat("убери PHIL1212"); has(lastBubble(), "убрать пару нельзя"); assert(enrolled().includes("PHIL1212"));
+  await chat("Что у меня в расписании?"); has(lastBubble(), "PHIL1212"); has(lastBubble(), "Ждёт одобрения: EDUC2233");
+  await chat("помоги"); has(lastBubble(), "жёлтый блок");
+  ev(`S.enr.find(e=>e.id=="EDUC2233").st="enrolled"`);
+  await chat("помоги"); has(lastBubble(), "полностью одобрено");
+});
+test("1 курс: AI chat через OpenAI — контекст первого курса и варианты переноса", async () => {
+  await boot("#login"); await login("f1@u.edu", 1); await go("#chat");
+  ev(`SRV={ai:true,model:"gpt-4o-mini",provider:"openai"}`); let sent;
+  installFetch((url, opts) => { sent = { url, body: JSON.parse(opts.body) }; return jsonResponse({ model: "gpt-4o-mini", choices: [{ message: { content: "Расскажу про расписание." } }] }) });
+  ev("draw()"); has(txt(".tag"), "AI-помощник подключён"); hasNot(txt(".tag"), "GPT"); hasNot(txt(".tag"), "OpenAI");
+  await chat("какие у меня пары?");
+  eq(sent.url, "/api/chat");
+  const ctx = sent.body.context;
+  has(ctx, "СТУДЕНТ: 1 курс"); has(ctx, "ЖДУТ ОДОБРЕНИЯ: EDUC2233"); has(ctx, "Понедельник 12:00–14:00 — PHIL1212");
+  hasNot(ctx, "КАНДИДАТЫ"); hasNot(ctx, "[[PROPOSE");
+  has(ctx, "[[RETIME:PHIL1212@0@870]]"); hasNot(ctx, "[[RETIME:PHIL1212@0@720]]", "текущее время не предлагается");
+  hasNot(ctx, "[[RETIME:EDUC2233@0@720]]", "занятое время не предлагается");
+  has(lastBubble(), "Расскажу про расписание.");
+});
+test("1 курс: AI переносит пару и одобряет предложенную (RETIME)", async () => {
+  await boot("#login"); await login("f1@u.edu", 1); await go("#chat");
+  ev(`SRV={ai:true,model:"gpt-4o-mini",provider:"openai"}`);
+  let reply = "Перенёс PHIL1212 на 14:30.\n[[RETIME:PHIL1212@0@870]]";
+  installFetch(() => jsonResponse({ model: "gpt-4o-mini", choices: [{ message: { content: reply } }] }));
+  await chat("перенеси логику на после обеда");
+  let e = S().enr.find(x => x.id === "PHIL1212"); eq([e.day, e.s, e.st], [0, 870, "enrolled"]);
+  has(lastBubble(), "Перенёс PHIL1212"); hasNot(lastBubble(), "[[");
+  has(txt(".rec:last-of-type"), "Перенесено: Понедельник, 14:30–16:30"); has(lastToast(), "Расписание обновлено");
+  reply = "Одобрил EDUC2233 на понедельник 12:00.\n[[RETIME:EDUC2233@0@720]]";
+  await chat("одобри пару на обед");
+  e = S().enr.find(x => x.id === "EDUC2233"); eq([e.day, e.s, e.st], [0, 720, "enrolled"]);
+  has($$(".rec").pop().textContent, "Одобрено");
+  await go("#schedule"); eq($$(".blk.prop").length, 0, "«?» сменилась на обычную пару");
+  assert($('td [data-b="EDUC2233"]').closest("tr").textContent.startsWith("12:00"));
+  const saved = JSON.parse(localStorage.getItem("uf2_f1@u.edu")).enr.find(x => x.id === "EDUC2233"); eq(saved.st, "enrolled", "сохранено");
+});
+test("1 курс: недопустимые действия модели игнорируются (занято, чужой день, PROPOSE, DROP)", async () => {
+  await boot("#login"); await login("f1@u.edu", 1); await go("#chat");
+  ev(`SRV={ai:true,model:"gpt-4o-mini",provider:"openai"}`);
+  const before = JSON.stringify(S().enr);
+  for (const tag of ["[[RETIME:PHIL1212@1@720]]", "[[RETIME:ENGL1320@4@570]]", "[[RETIME:ART1010@0@570]]",
+                     "[[PROPOSE:ART1010@0@570]]", "[[DROP:PHIL1212]]"]) {
+    installFetch(() => jsonResponse({ model: "gpt-4o-mini", choices: [{ message: { content: "Хорошо.\n" + tag } }] }));
+    await chat("сделай что-нибудь с парой " + tag.slice(2, 8));
+    eq(JSON.stringify(S().enr), before, tag);
+  }
+  assert(!$("[data-ok]") && !$("[data-undo]"), "нет карточек записи/удаления");
+  installFetch(() => jsonResponse({ error: { message: "bad key" } }, 401));
+  const n = bubbles().length; await chat("расскажи про расписание");
+  has(bubbles().slice(n).join("\n"), "AI недоступен (неверный ключ в .env). Отвечаю в демо-режиме");
+});
+test("1 курс: просмотр расписания — 9 пар, «?» у предложенной, легенда", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  has(txt("h1"), "Мой график");
+  eq($$(".blk").length, 9);
+  const p = $$(".blk.prop"); eq(p.length, 1); has(p[0].textContent, "? EDUC2233"); has(p[0].textContent, "выбери время");
+  has(txt(".legend"), "? — предложена, нужно одобрить");
+  has(txt("main .meta"), "переключить временной интервал");
+});
+test("1 курс: выбор времени — одобрить предложенную пару в другое время («?» меняется на обычную пару)", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  $('.blk.prop').click(); await sleep(40);
+  has(txt("#dlg"), "Университет предлагает"); eq(txt("#okb"), "Одобрить");
+  const opts = [...$("#sl").options];
+  eq(opts.length, 18, "все 18 слотов недели");
+  const busy = opts.filter(o => o.disabled).map(o => o.textContent);
+  assert(busy.some(t => t.startsWith("Понедельник, 12:00") && t.includes("PHIL1212")), "занятый слот помечен: " + busy);
+  await pickSlot(0, 870);
+  const e = S().enr.find(x => x.id === "EDUC2233");
+  eq([e.day, e.s, e.st], [0, 870, "enrolled"]);
+  eq($$(".blk.prop").length, 0, "иконка «?» сменилась"); has(lastToast(), "Пара одобрена");
+  assert(JSON.parse(localStorage.getItem("uf2_f1@u.edu")).enr.some(x => x.id === "EDUC2233" && x.st === "enrolled"), "сохранено");
+});
+test("1 курс: одобрить в предложенное время по умолчанию", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  $('.blk.prop').click(); await sleep(40); await confirmDialog();
+  const e = S().enr.find(x => x.id === "EDUC2233"); eq([e.day, e.s, e.st], [0, 570, "enrolled"]);
+});
+test("1 курс: изменение времени / переключение интервала у одобренной пары", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  $('[data-b="PHIL1212"]').click(); await sleep(40);
+  eq(txt("#okb"), "Сохранить время"); has(txt("#dlg"), "переключить");
+  eq([...$("#sl").options].map(o => o.textContent.slice(0, 24)), ["Понедельник, 9:30–11:30", "Понедельник, 12:00–14:00", "Понедельник, 14:30–16:30"]);
+  eq($("#sl").selectedIndex, 1, "текущее время выбрано");
+  await pickSlot(0, 870);
+  const e = S().enr.find(x => x.id === "PHIL1212"); eq([e.day, e.s], [0, 870]);
+  has(lastToast(), "Время изменено");
+  assert($('td [data-b="PHIL1212"]').closest("tr").textContent.startsWith("14:30"), "блок в строке 14:30");
+  await boot("#schedule", { keep: true });
+  eq(S().enr.find(x => x.id === "PHIL1212").s, 870, "сохраняется после перезагрузки");
+});
+test("1 курс: нельзя поставить пару на занятое время или в чужой день", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  eq(ev(`retime("PHIL1212",[1,720])`).ok, false, "другой день");
+  ev(`S.enr.find(e=>e.id=="EDUC2233").st="enrolled"`);
+  const r = ev(`retime("PHIL1212",[0,570])`); eq(r.ok, false); has(r.reason, "конфликт");
+  $('[data-b="PHIL1212"]').click(); await sleep(40);
+  assert($("#sl").options[0].disabled, "занятый слот недоступен в выборе"); closeDialog();
+});
+test("1 курс: в диалоге пары нет «Убрать из расписания»", async () => {
+  await boot("#login"); await login("f1@u.edu", 1);
+  for (const id of ["ANSO2111", "IDEX1.0.1", "MATH1500"]) {
+    $(`[data-b="${id}"]`).click(); await sleep(30); hasNot(txt("#dlg"), "Убрать"); closeDialog();
+  }
+});
+
+/* ================== 3. 2–4 курс: общий интерфейс ================== */
+const FULL_NAV = ["Расписание", "История", "Курсы", "AI chat"];
+async function signature(y) {
+  await boot("#login"); await login(`sig${y}@u.edu`, y);
+  const sig = {};
+  for (const r of ["schedule", "history", "courses", "chat"]) {
+    await go("#" + r);
+    sig[r] = {
+      nav: navLabels(), fab: !!$(".ai-fab"), h1: txt("h1"),
+      header: [...$("header.top").children].map(e => e.tagName + "." + e.className),
+      controls: $$("main select, main input, main textarea, main button[id]").map(e => e.tagName + "#" + e.id),
+      chips: $$("[data-chip]").map(b => b.dataset.chip),
+      /* каркас страницы; классы карточек зависят от данных (пройден/ошибка) и не сравниваются */
+      layout: [...$("main").children].map(e => e.tagName + "." + e.className),
+    };
+  }
+  return sig;
+}
+test("2/3/4 курс: абсолютно одинаковая структура интерфейса на всех страницах", async () => {
+  const s2 = await signature(2), s3 = await signature(3), s4 = await signature(4);
+  eq(s2.schedule.nav, FULL_NAV);
+  eq(s3, s2, "3 курс = 2 курс"); eq(s4, s2, "4 курс = 2 курс");
+});
+for (const y of [2, 3, 4]) {
+  test(`${y} курс: полное меню и жёлтая иконка AI (кроме страницы чата)`, async () => {
+    await boot("#login"); await login(`n${y}@u.edu`, y);
+    eq(navLabels(), FULL_NAV);
+    for (const r of ["#schedule", "#history", "#courses"]) { await go(r); eq(hash(), r); assert($(".ai-fab"), "иконка на " + r) }
+    $(".ai-fab").click(); await sleep(80); eq(hash(), "#chat"); assert(!$(".ai-fab"), "на чате иконки нет");
+    eq($('nav a[aria-current="page"]').textContent, "AI chat");
+  });
+  test(`${y} курс: History — пройденные курсы прошлых лет и фильтры`, async () => {
+    await boot("#login"); await login(`h${y}@u.edu`, y); await go("#history");
+    has(txt("h1"), "History");
+    const H = histFor(y);
+    eq($$(".card").length, H.length, "все пройденные");
+    eq($$(".card .tag.done").length, H.length);
+    H.forEach(id => assert(lvlOf(id) <= y, id + " — не старше своего года"));
+    await selectOption("#fm", "Online");
+    const online = H.filter(id => ev(`byId("${id}").m`) === "Online");
+    eq($$(".card").length, online.length, "фильтр формата");
+    const profs = [...$("#fp").options].map(o => o.value).filter(Boolean);
+    const emptyProf = profs.find(p => !H.some(id => ev(`byId("${id}").p`) === p && ev(`byId("${id}").m`) === "Online"));
+    if (emptyProf) { await selectOption("#fp", emptyProf); has(txt(".cards"), "по выбранным фильтрам") }
+    $("#fr").click(); await sleep(60); eq($$(".card").length, H.length, "сброс");
+    await selectOption("#fd", "0");
+    eq($$(".card").length, H.filter(id => ev(`byId("${id}").o.some(o=>o[0]==0)`)).length, "фильтр дня");
+    $("#fr").click(); await sleep(60);
+    await selectOption("#ft", "720");
+    eq($$(".card").length, H.filter(id => ev(`byId("${id}").o.some(o=>o[1]==720)`)).length, "фильтр времени");
+    $$(".card [data-i]")[0].click(); await sleep(30); has(txt("#dlg"), "Пройден"); closeDialog();
+  });
+  test(`${y} курс: Courses — видны и открываются курсы ${y} года`, async () => {
+    await boot("#login"); await login(`c${y}@u.edu`, y); await go("#courses");
+    has(txt("h1"), "Courses"); has(txt("main .meta"), `Ты на ${y} курсе`);
+    const cards = $$(".card");
+    const mine = ev(`C.filter(c=>lvl(c)==${y}).map(c=>c.id)`);
+    eq(cards.length, mine.length, "все курсы своего года");
+    cards.forEach(c => has(c.textContent, `${y} курс`));
+    /* «Подробнее» открывает каждый курс */
+    for (const b of $$(".card [data-i]")) { b.click(); await sleep(5); assert(dlgOpen(), "Подробнее " + b.dataset.i); closeDialog() }
+  });
+  test(`${y} курс: курсы ${y} года доступны для добавления, прочие — нет`, async () => {
+    await boot("#login"); await login(`a${y}@u.edu`, y); await go("#courses");
+    const btn = id => $(`[data-en="${id}"]`);
+    const mine = ev(`C.filter(c=>lvl(c)==${y}).map(c=>c.id)`);
+    const free = mine.filter(id => ev(`chk("${id}")`) === null);
+    assert(free.length >= 5, "доступно для записи хотя бы 5 курсов, есть " + free.length);
+    free.forEach(id => { assert(btn(id) && !btn(id).disabled, "кнопка «Записаться» у " + id) });
+    mine.filter(id => !free.includes(id)).forEach(id => {
+      const reason = ev(`chk("${id}")`);
+      assert(!btn(id) || btn(id).disabled, id + " не должен записываться: " + reason);
+      hasNot(reason, "года обучения", id); hasNot(reason, "откроется", id);
+    });
+    $$("[data-en]").forEach(b => eq(lvlOf(b.dataset.en), y, "кнопка только у курсов своего года"));
+    /* режим «и старше» */
+    const up = [...$("#cl").options].map(o => o.value);
+    if (y < 4) {
+      eq(up, ["", "up"]); await selectOption("#cl", "up");
+      const higher = $$(".card").filter(c => !c.textContent.includes(`${y} курс`));
+      assert(higher.length > 0, "видны старшие курсы");
+      higher.forEach(c => { has(c.textContent, "Откроется на"); assert(!c.querySelector("[data-en]"), "старший курс не добавляется") });
+      $$(".card").forEach(c => { const id = c.querySelector("[data-i]").dataset.i; assert(lvlOf(id) >= y, "младшие курсы не показаны: " + id) });
+    } else eq(up, [""], "на 4 курсе нет «старше»");
+  });
+  test(`${y} курс: курсы прошлых и будущих лет не добавляются даже напрямую (логика)`, async () => {
+    await boot("#login"); await login(`l${y}@u.edu`, y);
+    for (const c of ev(`C.filter(c=>lvl(c)!=${y}&&!isDone(c.id)).map(c=>[c.id,lvl(c)])`)) {
+      const r = ev(`enroll("${c[0]}")`); eq(r.ok, false, c[0]);
+      has(r.reason, c[1] < y ? "года обучения" : "откроется", c[0]);
+    }
+    eq(enrolled().length, 0);
+  });
+  test(`${y} курс: добавить курс через «Записаться» → появляется в Расписании и History`, async () => {
+    await boot("#login"); await login(`e${y}@u.edu`, y); await go("#courses");
+    const id = ev(`C.filter(c=>lvl(c)==${y}&&!chk(c.id))[0].id`);
+    $(`[data-en="${id}"]`).click(); await sleep(40);
+    eq(txt("#okb"), "Записаться"); await confirmDialog();
+    has(lastToast(), "добавлен в расписание"); assert(enrolled().includes(id));
+    has($(`[data-i="${id}"]`).closest(".card").textContent, "Записан");
+    await go("#schedule"); assert($(`.blk[data-b="${id}"]`), "блок в расписании");
+    await go("#history"); has($(`[data-i="${id}"]`).closest(".card").textContent, "Записан");
+  });
+  test(`${y} курс: конфликт времени блокирует запись`, async () => {
+    await boot("#login"); await login(`k${y}@u.edu`, y);
+    const pair = ev(`(()=>{const L=C.filter(c=>lvl(c)==${y}&&!chk(c.id)&&c.o.length==1);for(const a of L)for(const b of L)if(a!=b&&a.o[0][0]==b.o[0][0]&&a.o[0][1]==b.o[0][1])return[a.id,b.id];return null})()`);
+    const [a, b] = pair || (() => { const a = ev(`C.filter(c=>lvl(c)==${y}&&!chk(c.id))[0].id`); return [a, null] })();
+    eq(ev(`enroll("${a}").ok`), true);
+    if (b) {
+      const r = ev(`chk("${b}")`); has(r, "конфликта"); await go("#courses");
+      assert($(`[data-en="${b}"]`).disabled, "кнопка неактивна"); has($(`[data-i="${b}"]`).closest(".card").textContent, "пересекается");
+    }
+    const o = ev(`byId("${a}").o[0]`);
+    const other = ev(`C.find(c=>lvl(c)==${y}&&!chk(c.id))`);
+    if (other) { const r = ev(`enroll("${other.id}",[${o}])`); eq(r.ok, false, "чужое время"); }
+  });
+  test(`${y} курс: убрать пару из расписания`, async () => {
+    await boot("#login"); await login(`r${y}@u.edu`, y);
+    const id = ev(`C.filter(c=>lvl(c)==${y}&&!chk(c.id))[0].id`); ev(`enroll("${id}")`); await go("#schedule");
+    $(`.blk[data-b="${id}"]`).click(); await sleep(30); eq(txt("#okb"), "Убрать из расписания"); await confirmDialog();
+    assert(!enrolled().includes(id)); has(lastToast(), "убрана"); has(txt("main"), "Расписание пока пустое");
+  });
+  test(`${y} курс: поиск и фильтры в Courses`, async () => {
+    await boot("#login"); await login(`s${y}@u.edu`, y); await go("#courses");
+    const id = ev(`C.filter(c=>lvl(c)==${y})[1].id`);
+    const cs = $("#cs"); cs.value = id.toLowerCase(); cs.dispatchEvent(new W.Event("input")); await sleep(60);
+    eq($$(".card [data-i]").map(b => b.dataset.i), [id]); eq(D.activeElement && D.activeElement.id, "cs", "фокус остаётся в поиске");
+    cs.value = "zzzz"; cs.dispatchEvent(new W.Event("input")); await sleep(60); has(txt(".cards"), "Курсы не найдены");
+    cs.value = ""; cs.dispatchEvent(new W.Event("input")); await sleep(60);
+    await selectOption("#cm", "Online"); $$(".card").forEach(c => has(c.textContent, "Online"));
+  });
+  test(`${y} курс: AI chat (демо без ключа) — подбор, подтвердить, отклонить, убрать, вернуть`, async () => {
+    await boot("#login"); await login(`d${y}@u.edu`, y); await go("#chat");
+    has(txt(".tag"), "AI-помощник · демо-режим"); has(bubbles()[0], `${y} курсе`);
+    $$("[data-chip]")[0].click(); await sleep(30); await waitFor(() => !ev("busy"), 8000); await sleep(40);
+    const p1 = S().pend; assert(p1, "есть предложение"); eq(lvlOf(p1.id), y, "предложен курс своего года");
+    assert(p1.o[1] >= 720 || p1.o[0] === 2, "учтено «после обеда, в среду с утра»: " + JSON.stringify(p1.o));
+    assert($("[data-ok]") && $("[data-no]") && $("[data-alt]"), "кнопки карточки");
+    await go("#schedule"); assert($(".blk.chat"), "предложение пунктиром в расписании"); await go("#chat");
+    $("[data-ok]").click(); await sleep(30); await waitFor(() => !ev("busy"), 8000); await sleep(40);
+    assert(enrolled().includes(p1.id), "подтверждено → в расписании"); has(lastToast(), "Пара добавлена");
+    const p2 = S().pend; assert(p2 && p2.id !== p1.id, "следующий вариант"); eq(lvlOf(p2.id), y);
+    $("[data-no]").click(); await sleep(30); await waitFor(() => !ev("busy"), 8000); await sleep(40);
+    assert(S().rej.includes(p2.id), "отклонён"); assert(!enrolled().includes(p2.id));
+    if (S().pend) { $("[data-alt]").click(); await sleep(30); await waitFor(() => !ev("busy"), 8000); await sleep(40) }
+    await chat("Что у меня в расписании?"); has(lastBubble(), p1.id);
+    await chat("Убери последнюю пару"); assert(!enrolled().includes(p1.id), "убрана");
+    const undo = $$("[data-undo]").pop(); assert(undo && !undo.disabled, "кнопка «Вернуть»"); undo.click(); await sleep(60);
+    assert(enrolled().includes(p1.id), "возвращена"); eq($$("[data-undo]").pop().disabled, true);
+    await chat("убери все пары"); eq(enrolled().length, 0); has(lastBubble(), "Убрал все пары");
+    S().msgs.forEach(m => { if (m.card) eq(lvlOf(m.card), y, "в чате только курсы своего года") });
+  });
+  test(`${y} курс: AI chat через OpenAI — запрос через /api/chat, карточка, подтверждение`, async () => {
+    await boot("#login"); await login(`ai${y}@u.edu`, y); await go("#chat");
+    ev(`SRV={ai:true,model:"gpt-4o-mini",provider:"openai"}`);
+    const cand = ev(`candidates(1)[0]`); assert(cand, "есть кандидат");
+    const tag = `[[PROPOSE:${cand.c.id}@${cand.o[0]}@${cand.o[1]}]]`;
+    let sent;
+    installFetch((url, opts) => { sent = { url, opts, body: JSON.parse(opts.body) }; return jsonResponse({ model: "gpt-4o-mini-2024-07-18", choices: [{ message: { content: "Советую **" + cand.c.id + "**.\n" + tag } }] }) });
+    ev("draw()"); has(txt(".tag"), "AI-помощник подключён"); hasNot(txt(".tag"), "GPT"); hasNot(txt(".tag"), "OpenAI");
+    await chat("Подбери пару, удобно после обеда");
+    eq(sent.url, "/api/chat", "только через свой сервер");
+    const hdr = JSON.stringify(sent.opts.headers || {}); hasNot(hdr, "Authorization", "ключ не уходит из браузера");
+    hasNot(sent.opts.body, "sk-");
+    has(sent.body.context, `СТУДЕНТ: ${y} курс`);
+    const codes = [...sent.body.context.matchAll(/\[\[PROPOSE:([A-Z0-9.]+)@/g)].map(m => m[1]);
+    assert(codes.length > 0, "кандидаты переданы"); codes.forEach(c => eq(lvlOf(c), y, "кандидат " + c));
+    sent.body.messages.forEach(m => assert(["user", "assistant"].includes(m.role), "роль " + m.role));
+    eq(sent.body.messages[sent.body.messages.length - 1].content, "Подбери пару, удобно после обеда");
+    has(lastBubble(), "Советую " + cand.c.id); hasNot(lastBubble(), "[["); hasNot(lastBubble(), "**");
+    eq($$(".bub.a + .meta").pop().textContent, "AI-помощник", "подпись без модели и компании");
+    eq(S().pend.id, cand.c.id); assert($("[data-ok]"), "карточка с кнопками");
+    $("[data-ok]").click(); await sleep(30); await waitFor(() => !ev("busy"), 8000); await sleep(40);
+    assert(enrolled().includes(cand.c.id), "подтверждено");
+  });
+  test(`${y} курс: AI chat — ответ модели проверяется (чужой год, DROP, ошибка OpenAI)`, async () => {
+    await boot("#login"); await login(`g${y}@u.edu`, y); await go("#chat");
+    ev(`SRV={ai:true,model:"gpt-4o-mini",provider:"openai"}`);
+    const bad = ev(`C.find(c=>lvl(c)!=${y}&&!isDone(c.id))`);
+    let reply = `Бери ${bad.id}.\n[[PROPOSE:${bad.id}@${bad.o[0][0]}@${bad.o[0][1]}]]`;
+    installFetch(() => jsonResponse({ model: "gpt-4o-mini", choices: [{ message: { content: reply } }] }));
+    await chat("какой курс посоветуешь?");
+    assert(!S().pend || S().pend.id !== bad.id, "курс другого года не предлагается карточкой");
+    S().msgs.forEach(m => { if (m.card) eq(lvlOf(m.card), y) });
+    const id = ev(`C.filter(c=>lvl(c)==${y}&&!chk(c.id))[0].id`); ev(`enroll("${id}")`);
+    reply = `Хорошо.\n[[DROP:${id}]]`;
+    await chat("сними с меня эту нагрузку пожалуйста");
+    /* фраза с «сними» обрабатывается локально — проверяем и путь через AI */
+    ev(`enroll("${id}")`); await chat("мне не нравится этот предмет, сделай что-нибудь");
+    assert(!enrolled().includes(id), "DROP от модели убирает пару"); assert($$("[data-undo]").length > 0, "есть «Вернуть»");
+    installFetch(() => jsonResponse({ error: { message: "bad key" } }, 401));
+    let n = bubbles().length;
+    await chat("расскажи про курсы");
+    has(bubbles().slice(n).join("\n"), "AI недоступен (неверный ключ в .env). Отвечаю в демо-режиме");
+    installFetch(() => jsonResponse({ error: { message: "rate" } }, 429));
+    n = bubbles().length;
+    await chat("расскажи про курсы"); has(bubbles().slice(n).join("\n"), "лимит запросов");
+    installFetch(() => Promise.reject(new W.TypeError("Failed to fetch")));
+    n = bubbles().length;
+    await chat("расскажи про курсы"); has(bubbles().slice(n).join("\n"), "AI недоступен (Failed to fetch)");
+  });
+  test(`${y} курс: «Настроить AI» показывает статус AI-помощника`, async () => {
+    await boot("#login"); await login(`set${y}@u.edu`, y); await go("#chat");
+    $("#ais").click(); await sleep(30); has(txt("#dlg"), "AI-помощник"); hasNot(txt("#dlg").toLowerCase(), "openrouter"); hasNot(txt("#dlg"), "OpenAI");
+    assert(!$("#dlg input"), "ключ в браузер не вводится"); closeDialog();
+    ev(`SRV={ai:true,model:"gpt-4o-mini",provider:"openai"}`); $("#ais").click(); await sleep(30);
+    has(txt("#dlg"), "AI-помощник подключён"); hasNot(txt("#dlg"), "GPT"); closeDialog();
+  });
+}
+test("2–4 курс: на каждом курсе свой набор доступных для записи курсов", async () => {
+  const sets = {};
+  for (const y of [2, 3, 4]) {
+    await boot("#login"); await login(`set-${y}@u.edu`, y); await go("#courses");
+    sets[y] = $$("[data-en]").map(b => b.dataset.en);
+  }
+  for (const a of [2, 3, 4]) for (const b of [2, 3, 4]) if (a < b) eq(sets[a].filter(x => sets[b].includes(x)), [], `${a} и ${b} курс не пересекаются`);
+  assert(sets[2].includes("CS2201") && sets[3].includes("CS3301") && sets[4].includes("CS4401"), "траектория CS по годам");
+});
+test("3 курс: курс с пререквизитом своего года открывается после записи на пререквизит", async () => {
+  await boot("#login"); await login("pre3@u.edu", 3); await go("#courses");
+  assert($('[data-en="EDUC3360"]').disabled, "EDUC3360 ждёт EDUC3355"); has($('[data-i="EDUC3360"]').closest(".card").textContent, "EDUC3355");
+  eq(ev(`enroll("EDUC3355").ok`), true); ev("draw()"); await sleep(40);
+  assert(!$('[data-en="EDUC3360"]').disabled, "после записи на EDUC3355 — доступен");
+});
+
+/* ================== сценарий из презентации ================== */
+test("Презентация: «после обеда, в среду с утра» → EDUC3355 в среду 9:30 → «да подходит, давай следующее»", async () => {
+  await boot("#login"); await login("deck@u.edu", 3); await go("#chat");
+  await chat("на основе моей истории, помоги мне подобрать наилучшие пары на следующий семестр, исходя из моего личного плана. Мне подходит после обеденное время, а в среду с самого утра");
+  eq(S().pend.id, "EDUC3355", "предложен EDUC3355"); eq(S().pend.o, [2, 570], "среда 9:30");
+  const b = bubbles().join("\n");
+  has(b, "Отлично! Ты уже прошёл EDUC2233"); has(b, "в среду в 9:30"); has(b, "углублённое изучение EDUC2233");
+  assert($("[data-ok]"), "карточка с «Подтвердить»");
+  await go("#schedule"); assert($(".blk.chat[data-b='EDUC3355']"), "предложение видно в расписании пунктиром"); await go("#chat");
+  await chat("да подходит, давай следующее");
+  assert(enrolled().includes("EDUC3355"), "EDUC3355 в расписании");
+  assert(S().pend && S().pend.id !== "EDUC3355", "сразу следующий вариант"); eq(lvlOf(S().pend.id), 3);
+  await go("#schedule");
+  const cell = $(".blk[data-b='EDUC3355']").closest("td");
+  eq([...cell.parentElement.children].indexOf(cell), 3, "колонка WED"); assert(cell.parentElement.textContent.startsWith("9:30"), "строка 9:30");
+});
+test("AI chat доступен на всех курсах 1–4 (меню и жёлтая иконка)", async () => {
+  for (const y of [1, 2, 3, 4]) {
+    await boot("#login"); await login(`all${y}@u.edu`, y);
+    assert(navLabels().includes("AI chat"), `${y} курс: AI chat в меню`); assert($(".ai-fab"), `${y} курс: жёлтая иконка`);
+    await go("#chat"); eq(hash(), "#chat"); assert($("#ci"), `${y} курс: поле сообщения`);
+  }
+});
+
+/* ================== запуск ================== */
+(async () => {
+  const only = PARAMS.get("grep"), rows = [], tb = document.getElementById("res"), rep = PARAMS.get("report");
+  const post = (path, obj) => rep && fetch(rep + path, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(obj) }).catch(() => {});
+  const TEST_TIMEOUT = 60000;
+  let pass = 0, fail = 0;
+  for (const t of T) {
+    if (only && !t.name.includes(only)) continue;
+    const t0 = performance.now(); let err = null;
+    post("start", { name: t.name });
+    let timer;
+    try { await Promise.race([t.fn(), new Promise((_, rej) => { timer = setTimeout(() => rej(new AssertionError("тест завис дольше " + TEST_TIMEOUT / 1000 + " с")), TEST_TIMEOUT) })]) }
+    catch (e) { err = e } finally { clearTimeout(timer) }
+    try { closeDialog() } catch (e) {}
+    const ms = Math.round(performance.now() - t0);
+    err ? fail++ : pass++;
+    rows.push({ name: t.name, ok: !err, ms, error: err ? (err.message || String(err)) + (err instanceof AssertionError ? "" : "\n" + (err.stack || "")) : null });
+    const tr = tb.insertRow(); tr.innerHTML = `<td class="${err ? "fail" : "pass"}">${err ? "✗" : "✓"}</td><td>${t.name}<div class="err"></div></td><td>${ms} мс</td>`;
+    if (err) tr.querySelector(".err").textContent = rows[rows.length - 1].error;
+    post("progress", rows[rows.length - 1]);
+    document.getElementById("sum").textContent = `Пройдено ${pass}, упало ${fail} из ${T.length}…`;
+  }
+  clearStore(); if (frame) frame.remove();
+  const summary = { pass, fail, total: pass + fail, results: rows };
+  document.getElementById("sum").textContent = (fail ? "✗ " : "✓ ") + `Пройдено ${pass}, упало ${fail}`;
+  document.getElementById("sum").className = fail ? "fail" : "pass";
+  window.__results = summary;
+  post("done", summary);
+})();
+</script>
+</body>
+</html>

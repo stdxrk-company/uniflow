@@ -1,0 +1,15 @@
+# Render Blueprint: веб-сервис UniFlow (python server.py, без сторонних библиотек).
+# Ключ OPENAI_API_KEY задаётся в панели Render (Environment), в репозитории его нет.
+services:
+  - type: web
+    name: uniflow
+    runtime: python
+    plan: free
+    buildCommand: echo "no build step"
+    startCommand: python server.py --no-browser
+    healthCheckPath: /api/status
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
