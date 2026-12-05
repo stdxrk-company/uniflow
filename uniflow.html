@@ -71,6 +71,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}dialog h2{margin-top:0}
 .toast.bad{background:var(--warn);color:#fff}
 .who{font-size:13px;font-weight:600;background:var(--sage);padding:5px 12px;border-radius:999px;white-space:nowrap}
 .step{width:34px;height:34px;border-radius:50%;background:var(--gray)}
+@media (prefers-reduced-motion:reduce){.typing i{animation:none}}
+</style>
+<style id="theme-switch">
 /* Переключатель темы в стиле iOS */
 .tsw{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:600}
 .tsw .trk{position:relative;width:51px;height:31px;border-radius:999px;background:#e9e9ea;box-shadow:inset 0 0 0 2px rgba(0,0,0,.06);transition:background .25s ease;flex:none}
@@ -80,7 +83,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}dialog h2{margin-top:0}
 .tsw .knb::before{content:"☀️"}.tsw[aria-checked=true] .knb::before{content:"🌙"}
 .tsw-fix{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:14px;z-index:6}
 body,.panel,.card,.tt-wrap,.chat,dialog,.inp,nav a{transition:background-color .3s ease,color .3s ease,border-color .3s ease}
-@media (prefers-reduced-motion:reduce){.typing i{animation:none}.tsw .trk,.tsw .knb,body,.panel,.card,.tt-wrap,.chat,dialog,.inp,nav a{transition:none}}
+@media (prefers-reduced-motion:reduce){.tsw .trk,.tsw .knb,body,.panel,.card,.tt-wrap,.chat,dialog,.inp,nav a{transition:none}}
 </style>
 </head>
 <body>
