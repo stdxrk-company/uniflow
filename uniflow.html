@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>UniFlow</title>
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("uf_theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{--bg:#dff0e4;--forest:#1f4d36;--forest-t:#fff;--cream:#fbf6e6;--beige:#e8dcc4;--sage:#b5cfa9;--olive:#6b7a3a;--yellow:#f4d35e;--ink:#1d2b22;--line:#2b3a30;--warn:#a23b2a;--gray:#d4d9d4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15241b;--forest:#3f8a62;--cream:#232c25;--beige:#2e3a30;--sage:#3b5a43;--olive:#9bb05a;--ink:#eef3ea;--line:#9db3a2;--warn:#ff9a86;--gray:#3a463d;color-scheme:dark}}
@@ -69,7 +71,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}dialog h2{margin-top:0}
 .toast.bad{background:var(--warn);color:#fff}
 .who{font-size:13px;font-weight:600;background:var(--sage);padding:5px 12px;border-radius:999px;white-space:nowrap}
 .step{width:34px;height:34px;border-radius:50%;background:var(--gray)}
-@media (prefers-reduced-motion:reduce){.typing i{animation:none}}
+/* Переключатель темы в стиле iOS */
+.tsw{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:600}
+.tsw .trk{position:relative;width:51px;height:31px;border-radius:999px;background:#e9e9ea;box-shadow:inset 0 0 0 2px rgba(0,0,0,.06);transition:background .25s ease;flex:none}
+.tsw .knb{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06);transition:transform .25s cubic-bezier(.3,1.3,.6,1);display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.tsw[aria-checked=true] .trk{background:#34c759}
+.tsw[aria-checked=true] .knb{transform:translateX(20px)}
+.tsw .knb::before{content:"☀️"}.tsw[aria-checked=true] .knb::before{content:"🌙"}
+.tsw-fix{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:14px;z-index:6}
+body,.panel,.card,.tt-wrap,.chat,dialog,.inp,nav a{transition:background-color .3s ease,color .3s ease,border-color .3s ease}
+@media (prefers-reduced-motion:reduce){.typing i{animation:none}.tsw .trk,.tsw .knb,body,.panel,.card,.tt-wrap,.chat,dialog,.inp,nav a{transition:none}}
 </style>
 </head>
 <body>
@@ -248,13 +259,20 @@ function applyAI(res,raw){let t=res.text;const out=[];const pm=t.match(/\[\[\s*P
  return out}
 function aiSettings(){
  ask(`<h2>${AI_NAME}</h2><p class="meta">${viaServer()?AI_NAME+" подключён: ключ берётся из файла .env на сервере — вводить его здесь не нужно.":SRV?"Ключ не найден. Впиши OPENAI_API_KEY в файл .env и перезапусти <b>python server.py</b>.":"Запусти сайт через <b>python server.py</b> и впиши ключ в файл .env. Ключ хранится только на сервере и не попадает в браузер."} Без ключа чат работает в демо-режиме.</p>`)}
+/* ---------- тема: светлая / тёмная (как в iPhone) ---------- */
+const sysDark=()=>!!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t=="dark":sysDark()};
+const themeSw=(fix)=>`<button type="button" class="tsw${fix?" tsw-fix":""}" id="tsw" role="switch" aria-checked="${isDark()}" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="trk"><span class="knb"></span></span></button>`;
+function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem("uf_theme",t)}catch(x){}
+ const b=$("#tsw");if(b)b.setAttribute("aria-checked",String(t=="dark"))}
+if(window.matchMedia){const mq=matchMedia("(prefers-color-scheme: dark)"),f=()=>{const b=$("#tsw");if(b)b.setAttribute("aria-checked",String(isDark()))};mq.addEventListener?mq.addEventListener("change",f):mq.addListener&&mq.addListener(f)}
 /* ---------- views ---------- */
 const route=()=>(location.hash||"#welcome").slice(1);
 function shell(h){const r=route();const L=[["schedule","Расписание"],["history","История"],["courses","Курсы"],["chat","AI chat"]].filter(l=>allowed(l[0]));
- return `<header class="top"><a class="logo script" href="#schedule">UniFlow</a><nav aria-label="Основная навигация">${L.map(l=>`<a href="#${l[0]}" ${r==l[0]?'aria-current="page"':""}>${l[1]}</a>`).join("")}</nav><span class="who">${esc(S.email)} · ${S.year} курс</span><button class="btn alt sm" id="out">Выйти</button></header><main id="main">${h}</main>${r!="chat"&&allowed("chat")?`<a class="ai-fab" href="#chat" aria-label="Открыть AI chat">AI</a>`:""}`}
-const vWelcome=()=>`<div class="center"><div class="step" aria-hidden="true"></div><h1 class="brand script">Welcome to UniFlow</h1><p style="max-width:420px">Планируй семестр вместе с AI-советником: курсы, время и расписание в одном месте.</p><button class="btn" id="go">Sign in</button></div>`;
+ return `<header class="top"><a class="logo script" href="#schedule">UniFlow</a><nav aria-label="Основная навигация">${L.map(l=>`<a href="#${l[0]}" ${r==l[0]?'aria-current="page"':""}>${l[1]}</a>`).join("")}</nav><span class="who">${esc(S.email)} · ${S.year} курс</span>${themeSw()}<button class="btn alt sm" id="out">Выйти</button></header><main id="main">${h}</main>${r!="chat"&&allowed("chat")?`<a class="ai-fab" href="#chat" aria-label="Открыть AI chat">AI</a>`:""}`}
+const vWelcome=()=>`${themeSw(1)}<div class="center"><div class="step" aria-hidden="true"></div><h1 class="brand script">Welcome to UniFlow</h1><p style="max-width:420px">Планируй семестр вместе с AI-советником: курсы, время и расписание в одном месте.</p><button class="btn" id="go">Sign in</button></div>`;
 function vLogin(){let last="";try{last=localStorage.getItem("uf2_last")||""}catch(x){}
- return `<div class="center"><div class="panel"><h1 class="script">UniFlow</h1><form id="lf" novalidate><label for="em">Логин (email студента)</label><input class="inp" id="em" type="email" list="ul" autocomplete="email" placeholder="student@university.edu" value="${esc(last)}"><datalist id="ul">${users().map(u=>`<option value="${esc(u)}">`).join("")}</datalist><label for="pw">Пароль</label><div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"><button type="button" id="sh" aria-label="Показать пароль">Показать</button></div><label for="yr">Курс обучения</label><select class="inp" id="yr"><option value="1">1 курс — расписание и AI-помощник</option><option value="2">2 курс — курсы второго года</option><option value="3">3 курс — курсы третьего года</option><option value="4">4 курс — курсы четвёртого года</option></select><p class="meta" style="margin:6px 12px 0">Известный email откроет свои сохранённые данные. Если выбрать другой курс, профиль создаётся заново под этот курс.</p><p class="err" id="er" role="alert"></p><div style="text-align:center;margin-top:12px"><button class="btn" id="nx">Next</button></div></form><p class="meta" style="text-align:center">Демо: подойдёт любой email и любой пароль.</p></div></div>`}
+ return `${themeSw(1)}<div class="center"><div class="panel"><h1 class="script">UniFlow</h1><form id="lf" novalidate><label for="em">Логин (email студента)</label><input class="inp" id="em" type="email" list="ul" autocomplete="email" placeholder="student@university.edu" value="${esc(last)}"><datalist id="ul">${users().map(u=>`<option value="${esc(u)}">`).join("")}</datalist><label for="pw">Пароль</label><div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"><button type="button" id="sh" aria-label="Показать пароль">Показать</button></div><label for="yr">Курс обучения</label><select class="inp" id="yr"><option value="1">1 курс — расписание и AI-помощник</option><option value="2">2 курс — курсы второго года</option><option value="3">3 курс — курсы третьего года</option><option value="4">4 курс — курсы четвёртого года</option></select><p class="meta" style="margin:6px 12px 0">Известный email откроет свои сохранённые данные. Если выбрать другой курс, профиль создаётся заново под этот курс.</p><p class="err" id="er" role="alert"></p><div style="text-align:center;margin-top:12px"><button class="btn" id="nx">Next</button></div></form><p class="meta" style="text-align:center">Демо: подойдёт любой email и любой пароль.</p></div></div>`}
 function grid(){if(!S.enr.length&&!S.pend)return `<p class="empty" style="font-size:16px;padding:24px;background:var(--cream);border-radius:20px">Расписание пока пустое.${S.year==1?" Университет скоро предложит пары.":" Загляни во вкладку «Курсы» или спроси AI chat."}</p>`;
  const rows=SL.map(s=>`<tr><td class="tm">${fmt(s)}–${fmt(s+120)}</td>${DAYS.map((_,d)=>{const it=S.enr.filter(e=>e.day==d&&e.s==s).map(e=>({id:e.id,st:e.st}));
   if(S.pend&&S.pend.o[0]==d&&S.pend.o[1]==s)it.push({id:S.pend.id,st:"chat"});
@@ -305,6 +323,7 @@ function draw(){const r=route();if(!S)load();
  bind(r);const ms=$("#ms");if(ms)ms.scrollTop=atB?ms.scrollHeight:ks}
 function bind(r){const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};
  on("#go","onclick",()=>location.hash="#login");
+ on("#tsw","onclick",()=>setTheme(isDark()?"light":"dark"));
  on("#out","onclick",()=>{try{localStorage.removeItem("uf2_cur")}catch(x){}S=null;location.hash="#welcome";draw()});
  if(r=="login"){on("#sh","onclick",()=>{const p=$("#pw"),h=p.type=="password";p.type=h?"text":"password";$("#sh").textContent=h?"Скрыть":"Показать"});
   $("#lf").onsubmit=e=>{e.preventDefault();const em=$("#em").value.trim(),pw=$("#pw").value,er=$("#er");
